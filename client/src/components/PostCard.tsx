@@ -47,6 +47,9 @@ interface Post {
 
   authorName?: string;
   authorAvatar?: string;
+  authorAcceptingReferralRequests?: boolean;
+  authorCanSendReferralRequest?: boolean;
+  authorCanAcceptResumeReview?: boolean;
 
   title: string;
   description: string;
@@ -109,6 +112,8 @@ const author = {
   const [imgError, setImgError] = useState(false);
   const isOwner = Boolean(currentUserId && getEntityId(post.authorId) === currentUserId);
   const showDeleteAction = Boolean(onDelete && !showAdminActions && isOwner);
+  const acceptingReferralRequests = post.authorAcceptingReferralRequests ?? true;
+  const canSendReferralRequest = post.authorCanSendReferralRequest ?? acceptingReferralRequests;
 
   return (
     <Card className={cn("transition-shadow hover:shadow-md", post.flagged && "border-destructive/50", className)}>
@@ -357,7 +362,7 @@ const author = {
                 <ExternalLink className="h-3 w-3" /> Apply Internship
               </a>
             )}
-            {post.type === "referral_opportunity" && (
+            {post.type === "referral_opportunity" && canSendReferralRequest && (
               <button
                 onClick={() => {
                   const basePath = window.location.pathname.startsWith("/alumni") ? "/alumni" : "/student";

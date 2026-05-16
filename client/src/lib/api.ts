@@ -30,6 +30,32 @@ const normalizeReferralRequest = (request: any) => ({
     request.referralPostId,
 });
 
+const normalizeUser = (user: any) => {
+  const acceptingReferralRequests =
+    user.acceptingReferralRequests !== undefined
+      ? Boolean(user.acceptingReferralRequests)
+      : user.availableForReferrals !== undefined
+        ? Boolean(user.availableForReferrals)
+        : true;
+
+  return {
+    ...user,
+    _id: user._id || user.id,
+    id: user.id || user._id,
+    email: user.email || user.collegeEmail || user.collegEmail,
+    acceptingReferralRequests,
+    availableForReferrals: acceptingReferralRequests,
+    maxReferralsPerMonth: Math.min(
+      100,
+      Math.max(1, Number(user.maxReferralsPerMonth) || 5)
+    ),
+    maxResumesPerDay: Math.min(
+      50,
+      Math.max(1, Number(user.maxResumesPerDay) || 3)
+    ),
+  };
+};
+
 const readFileAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -55,15 +81,7 @@ export const getCurrentUser = async () => {
     throw new Error(data.message || "Failed to get user data");
   }
 
-  // Normalize API response: map collegEmail to email
-  const user = {
-    ...data.user,
-    _id: data.user._id || data.user.id,
-    id: data.user.id || data.user._id,
-    email: data.user.collegEmail,
-  };
-
-  return user;
+  return normalizeUser(data.user);
 };
 
 /**
@@ -81,10 +99,7 @@ export const getAllUsers = async () => {
     throw new Error(data.message || "Failed to fetch users");
   }
 
-  return data.users.map((user: any) => ({
-    ...user,
-    id: user._id,
-  }));
+  return data.users.map(normalizeUser);
 };
 
 /**
@@ -138,7 +153,7 @@ export const searchUsers = async (filters: {
     throw new Error(data.message || "Failed to search users");
   }
 
-  return data.users;
+  return data.users.map(normalizeUser);
 };
 
 /**
@@ -156,7 +171,7 @@ export const getUserById = async (id: string) => {
     throw new Error(data.message || "Failed to get user");
   }
 
-  return data.user;
+  return normalizeUser(data.user);
 };
 
 /**
@@ -180,7 +195,30 @@ export const updateCurrentUser = async (userData: {
     throw new Error(data.message || "Failed to update profile");
   }
 
-  return data.user;
+  return normalizeUser(data.user);
+};
+
+/**
+ * Update alumni referral availability settings
+ */
+export const updateReferralSettings = async (settings: {
+  acceptingReferralRequests: boolean;
+  maxReferralsPerMonth: number;
+  maxResumesPerDay: number;
+}) => {
+  const response = await fetch(`${API_BASE_URL}/api/users/referral-settings`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(settings),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update referral settings");
+  }
+
+  return normalizeUser(data.user);
 };
 
 /**

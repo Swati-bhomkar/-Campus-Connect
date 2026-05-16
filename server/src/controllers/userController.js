@@ -1,5 +1,43 @@
 import User from "../models/User.js";
 
+const normalizeReferralSettings = (user) => {
+  const acceptingReferralRequests =
+    user.acceptingReferralRequests !== undefined
+      ? Boolean(user.acceptingReferralRequests)
+      : user.availableForReferrals !== undefined
+        ? Boolean(user.availableForReferrals)
+        : true;
+  const maxReferralsPerMonth = Math.min(
+    100,
+    Math.max(1, Number(user.maxReferralsPerMonth) || 5)
+  );
+  const maxResumesPerDay = Math.min(
+    50,
+    Math.max(1, Number(user.maxResumesPerDay) || 3)
+  );
+
+  return {
+    acceptingReferralRequests,
+    availableForReferrals: acceptingReferralRequests,
+    maxReferralsPerMonth,
+    maxResumesPerDay,
+  };
+};
+
+const serializeUser = (user) => {
+  if (!user) return null;
+
+  const userObject = user.toObject ? user.toObject() : user;
+  delete userObject.password;
+
+  return {
+    ...userObject,
+    id: userObject._id?.toString?.() || userObject.id,
+    email: userObject.collegEmail,
+    ...normalizeReferralSettings(userObject),
+  };
+};
+
 /**
  * Get current user profile
  * GET /api/me
@@ -8,13 +46,9 @@ export const getCurrentUser = async (req, res) => {
   try {
     const user = req.user;
 
-    // Return user data (exclude password)
-    const userResponse = user.toObject();
-    delete userResponse.password;
-
     res.status(200).json({
       success: true,
-      user: userResponse,
+      user: serializeUser(user),
     });
   } catch (error) {
     console.error("Get current user error:", error);
@@ -40,11 +74,7 @@ export const getAllUsers = async (req, res) => {
     }
 
     const users = await User.find({}).select("-password").lean();
-    const userList = users.map(user => ({
-      ...user,
-      id: user._id.toString(),
-      email: user.collegEmail,
-    }));
+    const userList = users.map(serializeUser);
 
     res.status(200).json({
       success: true,
@@ -88,11 +118,35 @@ export const searchUsers = async (req, res) => {
       filter.passOutYear = Number(passOutYear);
     }
     if (availableOnly === "true") {
-      filter.availableForReferrals = true;
+      filter.role = "alumni";
+      filter.$or = [
+        { acceptingReferralRequests: true },
+        {
+          acceptingReferralRequests: { $exists: false },
+          availableForReferrals: true,
+        },
+        {
+          acceptingReferralRequests: { $exists: false },
+          availableForReferrals: { $exists: false },
+        },
+      ];
     }
 
     // Text search on name and skills
     if (search) {
+      filter.$and = [
+        ...(filter.$or ? [{ $or: filter.$or }] : []),
+        {
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { skills: { $in: [new RegExp(search, "i")] } },
+          ],
+        },
+      ];
+      delete filter.$or;
+    }
+
+    if (search && !filter.$and) {
       filter.$or = [
         { name: { $regex: search, $options: "i" } },
         { skills: { $in: [new RegExp(search, "i")] } }
@@ -105,11 +159,7 @@ export const searchUsers = async (req, res) => {
       .lean();
 
     // Map _id to id and collegEmail to email
-    const userList = users.map(user => ({
-      ...user,
-      id: user._id.toString(),
-      email: user.collegEmail,
-    }));
+    const userList = users.map(serializeUser);
 
     res.status(200).json({
       success: true,
@@ -149,16 +199,9 @@ export const getUserById = async (req, res) => {
       });
     }
 
-    // Map _id to id and collegEmail to email
-    const userResponse = {
-      ...user,
-      id: user._id.toString(),
-      email: user.collegEmail,
-    };
-
     res.status(200).json({
       success: true,
-      user: userResponse,
+      user: serializeUser(user),
     });
   } catch (error) {
     console.error("Get user by ID error:", error);
@@ -236,20 +279,83 @@ export const updateCurrentUser = async (req, res) => {
       });
     }
 
-    // Return updated user data (exclude password)
-    const userResponse = updatedUser.toObject();
-    delete userResponse.password;
-
     res.status(200).json({
       success: true,
       message: "Profile updated successfully",
-      user: userResponse,
+      user: serializeUser(updatedUser),
     });
   } catch (error) {
     console.error("Update current user error:", error);
     res.status(500).json({
       success: false,
       message: "Failed to update profile",
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * Update alumni referral settings
+ * PUT /api/users/referral-settings
+ */
+export const updateReferralSettings = async (req, res) => {
+  try {
+    if (req.user.role !== "alumni") {
+      return res.status(403).json({
+        success: false,
+        message: "Only alumni can update referral settings",
+      });
+    }
+
+    const { acceptingReferralRequests, maxReferralsPerMonth, maxResumesPerDay } = req.body;
+
+    if (typeof acceptingReferralRequests !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Accepting referral requests must be true or false",
+      });
+    }
+
+    const normalizedMaxReferrals = Number(maxReferralsPerMonth);
+    if (
+      !Number.isInteger(normalizedMaxReferrals) ||
+      normalizedMaxReferrals < 1 ||
+      normalizedMaxReferrals > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Max referrals per month must be between 1 and 100",
+      });
+    }
+
+    const normalizedMaxResumes = Number(maxResumesPerDay);
+    if (
+      !Number.isInteger(normalizedMaxResumes) ||
+      normalizedMaxResumes < 1 ||
+      normalizedMaxResumes > 50
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Max resume reviews per day must be between 1 and 50",
+      });
+    }
+
+    req.user.acceptingReferralRequests = acceptingReferralRequests;
+    req.user.availableForReferrals = acceptingReferralRequests;
+    req.user.maxReferralsPerMonth = normalizedMaxReferrals;
+    req.user.maxResumesPerDay = normalizedMaxResumes;
+    const updatedUser = await req.user.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Referral settings updated successfully",
+      user: serializeUser(updatedUser),
+    });
+  } catch (error) {
+    console.error("Update referral settings error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update referral settings",
       error: error.message,
     });
   }

@@ -28,6 +28,19 @@ const activePostFilter = () => ({
   ],
 });
 
+const getAlumniReferralSettings = (alumni) => ({
+  acceptingReferralRequests:
+    alumni.acceptingReferralRequests !== undefined
+      ? Boolean(alumni.acceptingReferralRequests)
+      : alumni.availableForReferrals !== undefined
+        ? Boolean(alumni.availableForReferrals)
+        : true,
+  maxReferralsPerMonth: Math.min(
+    100,
+    Math.max(1, Number(alumni.maxReferralsPerMonth) || 5)
+  ),
+});
+
 const serializeUser = (user) => {
   if (!user) return null;
 
@@ -437,6 +450,15 @@ export const createReferralRequest = async (req, res) => {
       });
     }
 
+    const { acceptingReferralRequests, maxReferralsPerMonth } = getAlumniReferralSettings(alumni);
+
+    if (!acceptingReferralRequests) {
+      return res.status(403).json({
+        success: false,
+        message: "This alumni is not accepting referral requests.",
+      });
+    }
+
     // Prevent self-requests
     if (requesterId.toString() === alumni._id.toString()) {
       return res.status(400).json({
@@ -455,6 +477,22 @@ export const createReferralRequest = async (req, res) => {
       return res.status(409).json({
         success: false,
         message: "You have already sent a referral request for this post",
+      });
+    }
+
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const currentMonthRequestCount = await ReferralRequest.countDocuments({
+      alumniId: alumni._id,
+      status: { $in: ["pending", "accepted"] },
+      createdAt: { $gte: monthStart, $lt: nextMonthStart },
+    });
+
+    if (currentMonthRequestCount >= maxReferralsPerMonth) {
+      return res.status(403).json({
+        success: false,
+        message: "Monthly referral request limit reached.",
       });
     }
 

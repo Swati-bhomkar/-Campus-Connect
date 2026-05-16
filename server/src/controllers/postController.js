@@ -1,5 +1,7 @@
 import Post from "../models/Post.js";
 import Connection from "../models/Connection.js";
+import ReferralRequest from "../models/ReferralRequest.js";
+import mongoose from "mongoose";
 
 const activePostFilter = () => ({
   $or: [
@@ -80,7 +82,37 @@ const sanitizeMetadata = (type, metadata = {}) => {
   }, {});
 };
 
-const transformPost = (post, author = post.authorId) => ({
+const getReferralSettings = (author) => ({
+  acceptingReferralRequests:
+    author?.acceptingReferralRequests !== undefined
+      ? Boolean(author.acceptingReferralRequests)
+      : author?.availableForReferrals !== undefined
+        ? Boolean(author.availableForReferrals)
+        : true,
+  maxReferralsPerMonth: Math.min(100, Math.max(1, Number(author?.maxReferralsPerMonth) || 5)),
+  maxResumesPerDay: Math.min(50, Math.max(1, Number(author?.maxResumesPerDay) || 3)),
+});
+
+const currentMonthBounds = () => {
+  const now = new Date();
+  return {
+    start: new Date(now.getFullYear(), now.getMonth(), 1),
+    end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+  };
+};
+
+const currentDayBounds = () => {
+  const now = new Date();
+  return {
+    start: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+    end: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
+  };
+};
+
+const transformPost = (post, author = post.authorId, availability = {}) => {
+  const settings = getReferralSettings(author);
+
+  return {
   id: post._id.toString(),
   authorId: author?._id ? author._id.toString() : post.authorId.toString(),
   type: post.type,
@@ -97,7 +129,67 @@ const transformPost = (post, author = post.authorId) => ({
   authorName: author?.name || "",
   authorAvatar: author?.avatar || "",
   authorCompany: author?.company || "",
-});
+  authorAcceptingReferralRequests: settings.acceptingReferralRequests,
+  authorCanSendReferralRequest:
+    settings.acceptingReferralRequests &&
+    (availability.monthlyReferralRequestCount ?? 0) < settings.maxReferralsPerMonth,
+  authorCanAcceptResumeReview:
+    (availability.dailyResumeReviewCount ?? 0) < settings.maxResumesPerDay,
+  authorMaxReferralsPerMonth: settings.maxReferralsPerMonth,
+  authorMaxResumesPerDay: settings.maxResumesPerDay,
+  };
+};
+
+const getPostAvailabilityByAuthor = async (authorIds) => {
+  const uniqueAuthorIds = [...new Set(authorIds.map((id) => id?.toString()).filter(Boolean))];
+  if (!uniqueAuthorIds.length) return {};
+
+  const { start: monthStart, end: monthEnd } = currentMonthBounds();
+  const { start: dayStart, end: dayEnd } = currentDayBounds();
+
+  const [referralCounts, resumeReviewCounts] = await Promise.all([
+    ReferralRequest.aggregate([
+      {
+        $match: {
+          alumniId: { $in: uniqueAuthorIds.map((id) => new mongoose.Types.ObjectId(id)) },
+          status: { $in: ["pending", "accepted"] },
+          createdAt: { $gte: monthStart, $lt: monthEnd },
+        },
+      },
+      { $group: { _id: "$alumniId", count: { $sum: 1 } } },
+    ]),
+    Connection.aggregate([
+      {
+        $match: {
+          toUserId: { $in: uniqueAuthorIds.map((id) => new mongoose.Types.ObjectId(id)) },
+          purpose: "resume_review",
+          status: { $in: ["pending", "accepted"] },
+          createdAt: { $gte: dayStart, $lt: dayEnd },
+        },
+      },
+      { $group: { _id: "$toUserId", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const availability = Object.fromEntries(
+    uniqueAuthorIds.map((id) => [
+      id,
+      {
+        monthlyReferralRequestCount: 0,
+        dailyResumeReviewCount: 0,
+      },
+    ])
+  );
+
+  referralCounts.forEach((item) => {
+    availability[item._id.toString()].monthlyReferralRequestCount = item.count;
+  });
+  resumeReviewCounts.forEach((item) => {
+    availability[item._id.toString()].dailyResumeReviewCount = item.count;
+  });
+
+  return availability;
+};
 
 /**
  * Create a new post
@@ -134,6 +226,16 @@ export const createPost = async (req, res) => {
     postResponse.authorName = req.user.name;
     postResponse.authorAvatar = req.user.avatar || "";
     postResponse.authorCompany = req.user.company || "";
+    postResponse.authorAcceptingReferralRequests =
+      req.user.acceptingReferralRequests !== undefined
+        ? Boolean(req.user.acceptingReferralRequests)
+        : req.user.availableForReferrals !== undefined
+          ? Boolean(req.user.availableForReferrals)
+          : true;
+    postResponse.authorCanSendReferralRequest = postResponse.authorAcceptingReferralRequests;
+    postResponse.authorCanAcceptResumeReview = true;
+    postResponse.authorMaxReferralsPerMonth = Math.min(100, Math.max(1, Number(req.user.maxReferralsPerMonth) || 5));
+    postResponse.authorMaxResumesPerDay = Math.min(50, Math.max(1, Number(req.user.maxResumesPerDay) || 3));
     postResponse.expiresAt = post.expiresAt ? post.expiresAt.toISOString() : null;
 
     res.status(201).json({
@@ -163,8 +265,9 @@ export const getMyPosts = async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    // Transform posts
-    const transformedPosts = posts.map(post => transformPost(post, req.user));
+    const availabilityByAuthor = await getPostAvailabilityByAuthor([req.user._id]);
+    const authorAvailability = availabilityByAuthor[req.user._id.toString()] || {};
+    const transformedPosts = posts.map(post => transformPost(post, req.user, authorAvailability));
 
     res.status(200).json({
       success: true,
@@ -213,11 +316,14 @@ export const getFeedPosts = async (req, res) => {
       ...activePostFilter(),
     })
       .sort({ createdAt: -1 })
-      .populate("authorId", "name avatar company passOutYear")
+      .populate("authorId", "name avatar company passOutYear acceptingReferralRequests availableForReferrals maxReferralsPerMonth maxResumesPerDay")
       .lean();
 
-    // Transform posts
-    const transformedPosts = posts.map(post => transformPost(post));
+    const availabilityByAuthor = await getPostAvailabilityByAuthor(posts.map(post => post.authorId?._id || post.authorId));
+    const transformedPosts = posts.map(post => {
+      const authorId = post.authorId?._id?.toString?.() || post.authorId?.toString?.();
+      return transformPost(post, post.authorId, availabilityByAuthor[authorId] || {});
+    });
 
     res.status(200).json({
       success: true,
@@ -248,7 +354,7 @@ export const getPostById = async (req, res) => {
       status: "published",
       ...activePostFilter(),
     })
-      .populate("authorId", "name avatar company passOutYear")
+      .populate("authorId", "name avatar company passOutYear acceptingReferralRequests availableForReferrals maxReferralsPerMonth maxResumesPerDay")
       .lean();
 
     if (!post) {
@@ -280,8 +386,12 @@ export const getPostById = async (req, res) => {
       }
     }
 
-    // Transform post
-    const transformedPost = transformPost(post);
+    const availabilityByAuthor = await getPostAvailabilityByAuthor([post.authorId._id]);
+    const transformedPost = transformPost(
+      post,
+      post.authorId,
+      availabilityByAuthor[post.authorId._id.toString()] || {}
+    );
 
     res.status(200).json({
       success: true,

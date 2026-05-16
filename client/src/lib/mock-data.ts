@@ -9,6 +9,8 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  collegeEmail?: string;
+  collegEmail?: string;
   registrationNumber: string;
   role: UserRole;
   domain: string;
@@ -20,6 +22,7 @@ export interface User {
   reputationScore: number;
   referralCount: number;
   availableForReferrals: boolean;
+  acceptingReferralRequests?: boolean;
   avatar: string;
   joinedAt: string;
   bio?: string;
@@ -111,7 +114,7 @@ export const USERS: User[] = [
     role: "alumni", passOutYear: 2022, domain: "Software Engineering", skills: ["React", "Node.js", "AWS", "System Design"],
     currentStatus: "working", company: "Google", companyVerified: "verified", reputationScore: 92,
     referralCount: 14, availableForReferrals: true, avatar: initials("Arjun Mehta"), joinedAt: "2022-06-15",
-    bio: "SDE-2 at Google. Happy to help juniors with referrals and resume reviews.", maxReferralsPerMonth: 5, maxResumesPerDay: 3,
+    bio: "SDE-2 at Google. Happy to help juniors with referrals and career guidance.", maxReferralsPerMonth: 5, maxResumesPerDay: 3,
   },
   {
     id: "u2", name: "Priya Sharma", email: "priya.sharma@college.edu", registrationNumber: "CSE2021089",
@@ -188,7 +191,7 @@ export const USERS: User[] = [
     role: "alumni", passOutYear: 2023, domain: "Data Engineering", skills: ["Spark", "Airflow", "Python", "Snowflake"],
     currentStatus: "working", company: "Swiggy", companyVerified: "verified", reputationScore: 64,
     referralCount: 4, availableForReferrals: true, avatar: initials("Divya Reddy"), joinedAt: "2023-07-01",
-    bio: "Data Engineer at Swiggy. Can help with data engineering career paths.", maxReferralsPerMonth: 3, maxResumesPerDay: 1,
+    bio: "Data Engineer at Swiggy. Can help with data engineering career paths.", maxReferralsPerMonth: 3, maxResumesPerDay: 2,
   },
   {
     id: "u13", name: "Saurabh Tiwari", email: "saurabh.tiwari@college.edu", registrationNumber: "CSE2023022",
@@ -202,7 +205,7 @@ export const USERS: User[] = [
     role: "alumni", passOutYear: 2022, domain: "Frontend Development", skills: ["React", "Vue", "CSS", "Accessibility"],
     currentStatus: "working", company: "Atlassian", companyVerified: "verified", reputationScore: 76,
     referralCount: 7, availableForReferrals: false, avatar: initials("Pooja Bhatt"), joinedAt: "2022-06-01",
-    bio: "Senior Frontend Engineer at Atlassian. Currently not accepting referrals.", maxReferralsPerMonth: 0, maxResumesPerDay: 0,
+    bio: "Senior Frontend Engineer at Atlassian. Currently not accepting referrals.", maxReferralsPerMonth: 1, maxResumesPerDay: 1,
   },
   {
     id: "u15", name: "Admin User", email: "admin@college.edu", registrationNumber: "ADM001",
@@ -312,4 +315,6 @@ export const ANALYTICS = {
 
 // Utility functions
 // Note: getUserById and getPostsByAuthor are already defined above
+
+
 

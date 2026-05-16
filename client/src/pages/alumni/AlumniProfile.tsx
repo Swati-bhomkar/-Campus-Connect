@@ -117,6 +117,7 @@ export default function AlumniProfile() {
 
   const displayName = formatName(user.name);
   const displayUser = { ...user, name: displayName };
+  const acceptingReferralRequests = user.acceptingReferralRequests ?? user.availableForReferrals ?? true;
 
   return (
     <DashboardLayout navItems={NAV} groupLabel="Alumni" userName={displayName} userRole="Alumni" userAvatar={user.avatar} currentUser={displayUser}>
@@ -184,7 +185,7 @@ export default function AlumniProfile() {
                 ) : (
                   user.bio && <p className="text-sm text-foreground mt-2">{user.bio}</p>
                 )}
-                <div className="mt-2"><AvailabilityIndicator available={user.availableForReferrals} /></div>
+                <div className="mt-2"><AvailabilityIndicator available={acceptingReferralRequests} /></div>
               </div>
             </div>
 

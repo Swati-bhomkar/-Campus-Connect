@@ -22,6 +22,7 @@ export function ProfileCard({ user, showActions = true, compact = false, classNa
   const [connectionStatus, setConnectionStatus] = useState<"none" | "pending" | "accepted">("none");
   const [isConnecting, setIsConnecting] = useState(false);
   const displayName = formatName(user.name);
+  const acceptingReferralRequests = user.acceptingReferralRequests ?? user.availableForReferrals ?? true;
 
   useEffect(() => {
     const fetchStatus = async () => {
@@ -108,7 +109,7 @@ export function ProfileCard({ user, showActions = true, compact = false, classNa
                 </div>
                 {user.role === "alumni" && (
                   <div className="mt-2">
-                    <AvailabilityIndicator available={user.availableForReferrals} />
+                    <AvailabilityIndicator available={acceptingReferralRequests} />
                   </div>
                 )}
               </>

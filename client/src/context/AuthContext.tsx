@@ -19,11 +19,24 @@ const getStoredToken = () => localStorage.getItem("token");
 
 const normalizeUser = (user: User): User => {
   const mongoId = user._id || user.id || "";
+  const acceptingReferralRequests =
+    user.acceptingReferralRequests ?? user.availableForReferrals ?? true;
 
   return {
     ...user,
     _id: mongoId,
     id: user.id || mongoId,
+    email: user.email || user.collegeEmail || user.collegEmail,
+    acceptingReferralRequests,
+    availableForReferrals: acceptingReferralRequests,
+    maxReferralsPerMonth: Math.min(
+      100,
+      Math.max(1, Number(user.maxReferralsPerMonth) || 5)
+    ),
+    maxResumesPerDay: Math.min(
+      50,
+      Math.max(1, Number(user.maxResumesPerDay) || 3)
+    ),
   };
 };
 

@@ -69,6 +69,10 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    acceptingReferralRequests: {
+      type: Boolean,
+      default: true,
+    },
     avatar: {
       type: String,
       default: "",
@@ -79,11 +83,11 @@ const userSchema = new mongoose.Schema(
     },
     maxReferralsPerMonth: {
       type: Number,
-      default: null,
+      default: 5,
     },
     maxResumesPerDay: {
       type: Number,
-      default: null,
+      default: 3,
     },
     joinedAt: {
       type: String,

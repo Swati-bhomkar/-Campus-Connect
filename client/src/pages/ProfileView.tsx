@@ -132,6 +132,7 @@ export default function ProfileView() {
   const currentUserName = formatName(currentUser.name);
   const displayName = formatName(user.name);
   const displayCurrentUser = { ...currentUser, name: currentUserName };
+  const acceptingReferralRequests = user.acceptingReferralRequests ?? user.availableForReferrals ?? true;
 
   return (
     <DashboardLayout navItems={NAV} groupLabel={roleLabel} userName={currentUserName} userRole={roleLabel} userAvatar={currentUser.avatar} currentUser={displayCurrentUser}>
@@ -151,7 +152,7 @@ export default function ProfileView() {
                 </p>
                 <p className="text-sm text-muted-foreground">{user.domain}</p>
                 {user.bio && <p className="text-sm text-foreground mt-2">{user.bio}</p>}
-                {user.role === "alumni" && <div className="mt-2"><AvailabilityIndicator available={user.availableForReferrals} /></div>}
+                {user.role === "alumni" && <div className="mt-2"><AvailabilityIndicator available={acceptingReferralRequests} /></div>}
               </div>
             </div>
 

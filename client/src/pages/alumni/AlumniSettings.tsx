@@ -1,15 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
-import { USERS } from "@/lib/mock-data";
-import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User, Settings, Save } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { updateReferralSettings } from "@/lib/api";
+import { formatName } from "@/lib/utils";
+import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User, Settings, Save, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
-const ALUMNI = USERS.find(u => u.id === "u1")!;
 const NAV = [
   { title: "Overview", url: "/alumni", icon: LayoutDashboard },
   { title: "Discovery", url: "/alumni/discovery", icon: Search },
@@ -22,12 +23,136 @@ const NAV = [
 ];
 
 export default function AlumniSettings() {
-  const [available, setAvailable] = useState(ALUMNI.availableForReferrals);
-  const [maxReferrals, setMaxReferrals] = useState([ALUMNI.maxReferralsPerMonth || 5]);
-  const [maxResumes, setMaxResumes] = useState([ALUMNI.maxResumesPerDay || 3]);
+  const { currentUser, loading, refreshUser, updateCurrentUser } = useAuth();
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [maxReferrals, setMaxReferrals] = useState<number[] | null>(null);
+  const [maxResumes, setMaxResumes] = useState<number[] | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const acceptingReferralRequests =
+      currentUser.acceptingReferralRequests ?? currentUser.availableForReferrals ?? true;
+    setAvailable(acceptingReferralRequests);
+    setMaxReferrals([currentUser.maxReferralsPerMonth || 5]);
+    setMaxResumes([currentUser.maxResumesPerDay || 3]);
+  }, [currentUser]);
+
+  const handleSave = async () => {
+    if (available === null || !maxReferrals || !maxResumes) return;
+
+    setSaving(true);
+    try {
+      const updatedUser = await updateReferralSettings({
+        acceptingReferralRequests: available,
+        maxReferralsPerMonth: maxReferrals[0],
+        maxResumesPerDay: maxResumes[0],
+      });
+      updateCurrentUser(updatedUser);
+      await refreshUser();
+      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
+      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
+      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
+      toast.success("Referral settings saved");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to save referral settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAvailabilityChange = async (nextAvailable: boolean) => {
+    if (!maxReferrals || !maxResumes || saving) return;
+
+    const previousAvailable = available;
+    setAvailable(nextAvailable);
+    setSaving(true);
+
+    try {
+      const updatedUser = await updateReferralSettings({
+        acceptingReferralRequests: nextAvailable,
+        maxReferralsPerMonth: maxReferrals[0],
+        maxResumesPerDay: maxResumes[0],
+      });
+      updateCurrentUser(updatedUser);
+      await refreshUser();
+      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
+      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
+      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
+      toast.success("Referral availability updated");
+    } catch (error) {
+      setAvailable(previousAvailable);
+      toast.error(error instanceof Error ? error.message : "Failed to update referral availability");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleMaxReferralsCommit = async (nextMaxReferrals: number[]) => {
+    if (available === null || !maxResumes || !nextMaxReferrals.length || saving) return;
+
+    const previousMaxReferrals = maxReferrals;
+    setMaxReferrals(nextMaxReferrals);
+    setSaving(true);
+
+    try {
+      const updatedUser = await updateReferralSettings({
+        acceptingReferralRequests: available,
+        maxReferralsPerMonth: nextMaxReferrals[0],
+        maxResumesPerDay: maxResumes[0],
+      });
+      updateCurrentUser(updatedUser);
+      await refreshUser();
+      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
+      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
+      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
+      toast.success("Monthly referral limit updated");
+    } catch (error) {
+      setMaxReferrals(previousMaxReferrals);
+      toast.error(error instanceof Error ? error.message : "Failed to update monthly referral limit");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleMaxResumesCommit = async (nextMaxResumes: number[]) => {
+    if (available === null || !maxReferrals || !nextMaxResumes.length || saving) return;
+
+    const previousMaxResumes = maxResumes;
+    setMaxResumes(nextMaxResumes);
+    setSaving(true);
+
+    try {
+      const updatedUser = await updateReferralSettings({
+        acceptingReferralRequests: available,
+        maxReferralsPerMonth: maxReferrals[0],
+        maxResumesPerDay: nextMaxResumes[0],
+      });
+      updateCurrentUser(updatedUser);
+      await refreshUser();
+      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
+      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
+      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
+      toast.success("Daily resume review limit updated");
+    } catch (error) {
+      setMaxResumes(previousMaxResumes);
+      toast.error(error instanceof Error ? error.message : "Failed to update daily resume review limit");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const settingsReady = available !== null && maxReferrals !== null && maxResumes !== null;
+
+  if (loading || !currentUser || !settingsReady) {
+    return null;
+  }
+
+  const displayName = formatName(currentUser.name);
+  const displayUser = { ...currentUser, name: displayName };
 
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Alumni" userName={ALUMNI.name} userRole="Alumni" userAvatar={ALUMNI.avatar} currentUser={ALUMNI}>
+    <DashboardLayout navItems={NAV} groupLabel="Alumni" userName={displayName} userRole="Alumni" userAvatar={currentUser.avatar} currentUser={displayUser}>
       <div className="max-w-2xl mx-auto">
         <h2 className="text-xl font-bold text-foreground mb-1">Referral Settings</h2>
         <p className="text-sm text-muted-foreground mb-6">Control your referral availability and limits</p>
@@ -44,7 +169,7 @@ export default function AlumniSettings() {
                   <p className="font-medium text-foreground">Accept Referral Requests</p>
                   <p className="text-sm text-muted-foreground">{available ? "You're visible to students seeking referrals" : "Students cannot send you referral requests"}</p>
                 </div>
-                <Switch checked={available} onCheckedChange={setAvailable} />
+                <Switch checked={available} onCheckedChange={handleAvailabilityChange} disabled={saving} />
               </div>
             </CardContent>
           </Card>
@@ -60,7 +185,15 @@ export default function AlumniSettings() {
                   <Label>Max Referrals Per Month</Label>
                   <span className="text-sm font-bold tabular-nums text-foreground">{maxReferrals[0]}</span>
                 </div>
-                <Slider value={maxReferrals} onValueChange={setMaxReferrals} min={0} max={20} step={1} />
+                <Slider
+                  value={maxReferrals}
+                  onValueChange={setMaxReferrals}
+                  onValueCommit={handleMaxReferralsCommit}
+                  min={1}
+                  max={20}
+                  step={1}
+                  disabled={saving}
+                />
                 <p className="text-xs text-muted-foreground">System enforced — no one can bypass this limit</p>
               </div>
               <div className="space-y-3">
@@ -68,13 +201,22 @@ export default function AlumniSettings() {
                   <Label>Max Resume Reviews Per Day</Label>
                   <span className="text-sm font-bold tabular-nums text-foreground">{maxResumes[0]}</span>
                 </div>
-                <Slider value={maxResumes} onValueChange={setMaxResumes} min={0} max={10} step={1} />
+                <Slider
+                  value={maxResumes}
+                  onValueChange={setMaxResumes}
+                  onValueCommit={handleMaxResumesCommit}
+                  min={1}
+                  max={10}
+                  step={1}
+                  disabled={saving}
+                />
               </div>
             </CardContent>
           </Card>
 
-          <Button className="w-full">
-            <Save className="h-4 w-4 mr-1.5" /> Save Settings
+          <Button className="w-full" onClick={handleSave} disabled={saving || !settingsReady}>
+            {saving ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Save className="h-4 w-4 mr-1.5" />}
+            {saving ? "Saving..." : "Save Settings"}
           </Button>
         </div>
       </div>

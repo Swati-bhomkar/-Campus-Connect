@@ -1,5 +1,10 @@
 import express from "express";
-import { getAllUsers, searchUsers, getUserById } from "../controllers/userController.js";
+import {
+  getAllUsers,
+  searchUsers,
+  getUserById,
+  updateReferralSettings,
+} from "../controllers/userController.js";
 import { authenticateToken } from "../middleware/auth.js";
 
 const router = express.Router();
@@ -12,6 +17,9 @@ router.get("/", getAllUsers);
 
 // GET /api/users/search - Search users with filters
 router.get("/search", searchUsers);
+
+// PUT /api/users/referral-settings - Update alumni referral availability settings
+router.put("/referral-settings", updateReferralSettings);
 
 // GET /api/users/:id - Get user by ID
 router.get("/:id", getUserById);

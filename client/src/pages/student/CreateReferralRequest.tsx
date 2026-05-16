@@ -104,6 +104,13 @@ export default function CreateReferralRequest() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const canSendReferralRequest =
+      post?.authorCanSendReferralRequest ?? post?.authorAcceptingReferralRequests ?? true;
+    if (!canSendReferralRequest) {
+      toast.error("This alumni is not accepting referral requests right now.");
+      return;
+    }
+
     if (!resumeFile) {
       toast.error("Please upload your resume");
       return;
@@ -177,6 +184,8 @@ export default function CreateReferralRequest() {
   }
 
   const roleTitle = post?.metadata?.roleTitle || post.title;
+  const canSendReferralRequest =
+    post?.authorCanSendReferralRequest ?? post?.authorAcceptingReferralRequests ?? true;
 
   return (
     <DashboardLayout navItems={navItems} groupLabel={roleLabel} userName={currentUser.name} userRole={roleLabel} userAvatar={currentUser.avatar} currentUser={currentUser}>
@@ -198,6 +207,9 @@ export default function CreateReferralRequest() {
                 <div className="flex-1">
                   <h3 className="font-semibold text-foreground">{post.authorName}</h3>
                   <p className="text-sm text-muted-foreground">{post.company} · {post.domain}</p>
+                  {!canSendReferralRequest && (
+                    <p className="text-sm text-muted-foreground mt-1">Not accepting referrals right now</p>
+                  )}
                   {roleTitle && (
                     <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                       <Briefcase className="h-3 w-3" />
@@ -216,6 +228,11 @@ export default function CreateReferralRequest() {
               <CardDescription>All fields are required except motivation and LinkedIn URL</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
+              {!canSendReferralRequest && (
+                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-muted-foreground">
+                  This alumni is not accepting referral requests right now.
+                </div>
+              )}
               <form onSubmit={handleSubmit} className="space-y-5">
                 {/* Auto-filled Company */}
                 <div className="space-y-2">
@@ -284,7 +301,7 @@ export default function CreateReferralRequest() {
                   <Button type="button" variant="outline" onClick={() => navigate(referralsPath)} disabled={isSubmitting}>
                     Cancel
                   </Button>
-                  <Button type="submit" className="flex-1" disabled={isSubmitting}>
+                  <Button type="submit" className="flex-1" disabled={isSubmitting || !canSendReferralRequest}>
                     {isSubmitting ? "Submitting..." : "Submit Request"}
                   </Button>
                 </div>

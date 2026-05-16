@@ -53,8 +53,8 @@ interface AvailabilityIndicatorProps {
 export function AvailabilityIndicator({ available, className }: AvailabilityIndicatorProps) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-xs", className)}>
-      <span className={cn("h-2 w-2 rounded-full", available ? "bg-emerald-500" : "bg-slate-300")} />
-      {available ? "Accepting referrals" : "Not accepting"}
+      <span className={cn("h-2 w-2 rounded-full", available ? "bg-emerald-500" : "bg-slate-400")} />
+      {available ? "Accepting referrals" : "Not accepting referrals"}
     </span>
   );
 }
