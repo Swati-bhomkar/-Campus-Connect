@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
@@ -27,6 +28,8 @@ export default function AlumniSettings() {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [maxReferrals, setMaxReferrals] = useState<number[] | null>(null);
   const [maxResumes, setMaxResumes] = useState<number[] | null>(null);
+  const [autoRejectLowATS, setAutoRejectLowATS] = useState<boolean | null>(null);
+  const [minimumATSScore, setMinimumATSScore] = useState<number[] | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -36,10 +39,21 @@ export default function AlumniSettings() {
     setAvailable(acceptingReferralRequests);
     setMaxReferrals([currentUser.maxReferralsPerMonth || 5]);
     setMaxResumes([currentUser.maxResumesPerDay || 3]);
+    setAutoRejectLowATS(Boolean(currentUser.autoRejectLowATS));
+    setMinimumATSScore([currentUser.minimumATSScore || 60]);
   }, [currentUser]);
 
+  const syncReferralSettings = (updatedUser: any) => {
+    updateCurrentUser(updatedUser);
+    setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
+    setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
+    setMaxResumes([updatedUser.maxResumesPerDay || 3]);
+    setAutoRejectLowATS(Boolean(updatedUser.autoRejectLowATS));
+    setMinimumATSScore([updatedUser.minimumATSScore || 60]);
+  };
+
   const handleSave = async () => {
-    if (available === null || !maxReferrals || !maxResumes) return;
+    if (available === null || !maxReferrals || !maxResumes || autoRejectLowATS === null || !minimumATSScore) return;
 
     setSaving(true);
     try {
@@ -47,12 +61,11 @@ export default function AlumniSettings() {
         acceptingReferralRequests: available,
         maxReferralsPerMonth: maxReferrals[0],
         maxResumesPerDay: maxResumes[0],
+        autoRejectLowATS,
+        minimumATSScore: minimumATSScore[0],
       });
-      updateCurrentUser(updatedUser);
+      syncReferralSettings(updatedUser);
       await refreshUser();
-      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
-      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
-      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
       toast.success("Referral settings saved");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to save referral settings");
@@ -62,7 +75,7 @@ export default function AlumniSettings() {
   };
 
   const handleAvailabilityChange = async (nextAvailable: boolean) => {
-    if (!maxReferrals || !maxResumes || saving) return;
+    if (!maxReferrals || !maxResumes || autoRejectLowATS === null || !minimumATSScore || saving) return;
 
     const previousAvailable = available;
     setAvailable(nextAvailable);
@@ -73,12 +86,11 @@ export default function AlumniSettings() {
         acceptingReferralRequests: nextAvailable,
         maxReferralsPerMonth: maxReferrals[0],
         maxResumesPerDay: maxResumes[0],
+        autoRejectLowATS,
+        minimumATSScore: minimumATSScore[0],
       });
-      updateCurrentUser(updatedUser);
+      syncReferralSettings(updatedUser);
       await refreshUser();
-      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
-      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
-      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
       toast.success("Referral availability updated");
     } catch (error) {
       setAvailable(previousAvailable);
@@ -89,7 +101,7 @@ export default function AlumniSettings() {
   };
 
   const handleMaxReferralsCommit = async (nextMaxReferrals: number[]) => {
-    if (available === null || !maxResumes || !nextMaxReferrals.length || saving) return;
+    if (available === null || !maxResumes || autoRejectLowATS === null || !minimumATSScore || !nextMaxReferrals.length || saving) return;
 
     const previousMaxReferrals = maxReferrals;
     setMaxReferrals(nextMaxReferrals);
@@ -100,12 +112,11 @@ export default function AlumniSettings() {
         acceptingReferralRequests: available,
         maxReferralsPerMonth: nextMaxReferrals[0],
         maxResumesPerDay: maxResumes[0],
+        autoRejectLowATS,
+        minimumATSScore: minimumATSScore[0],
       });
-      updateCurrentUser(updatedUser);
+      syncReferralSettings(updatedUser);
       await refreshUser();
-      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
-      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
-      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
       toast.success("Monthly referral limit updated");
     } catch (error) {
       setMaxReferrals(previousMaxReferrals);
@@ -116,7 +127,7 @@ export default function AlumniSettings() {
   };
 
   const handleMaxResumesCommit = async (nextMaxResumes: number[]) => {
-    if (available === null || !maxReferrals || !nextMaxResumes.length || saving) return;
+    if (available === null || !maxReferrals || autoRejectLowATS === null || !minimumATSScore || !nextMaxResumes.length || saving) return;
 
     const previousMaxResumes = maxResumes;
     setMaxResumes(nextMaxResumes);
@@ -127,12 +138,11 @@ export default function AlumniSettings() {
         acceptingReferralRequests: available,
         maxReferralsPerMonth: maxReferrals[0],
         maxResumesPerDay: nextMaxResumes[0],
+        autoRejectLowATS,
+        minimumATSScore: minimumATSScore[0],
       });
-      updateCurrentUser(updatedUser);
+      syncReferralSettings(updatedUser);
       await refreshUser();
-      setAvailable(updatedUser.acceptingReferralRequests ?? updatedUser.availableForReferrals ?? true);
-      setMaxReferrals([updatedUser.maxReferralsPerMonth || 5]);
-      setMaxResumes([updatedUser.maxResumesPerDay || 3]);
       toast.success("Daily resume review limit updated");
     } catch (error) {
       setMaxResumes(previousMaxResumes);
@@ -142,7 +152,17 @@ export default function AlumniSettings() {
     }
   };
 
-  const settingsReady = available !== null && maxReferrals !== null && maxResumes !== null;
+  const handleMinimumATSInputChange = (value: string) => {
+    const numericValue = Math.min(100, Math.max(1, Number(value) || 1));
+    setMinimumATSScore([numericValue]);
+  };
+
+  const settingsReady =
+    available !== null &&
+    maxReferrals !== null &&
+    maxResumes !== null &&
+    autoRejectLowATS !== null &&
+    minimumATSScore !== null;
 
   if (loading || !currentUser || !settingsReady) {
     return null;
@@ -211,6 +231,50 @@ export default function AlumniSettings() {
                   disabled={saving}
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Auto ATS Rejection</CardTitle>
+              <CardDescription>Automatically reject requests that score below your minimum ATS threshold</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium text-foreground">Auto Reject Low ATS Scores</p>
+                  <p className="text-sm text-muted-foreground">
+                    {autoRejectLowATS ? "Low scoring requests are rejected immediately" : "Requests stay pending until you run ATS manually"}
+                  </p>
+                </div>
+                <Switch checked={autoRejectLowATS} onCheckedChange={setAutoRejectLowATS} disabled={saving} />
+              </div>
+
+              {autoRejectLowATS && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="minimumATSScore">Minimum ATS Score</Label>
+                    <Input
+                      id="minimumATSScore"
+                      className="h-9 w-20 text-right tabular-nums"
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={minimumATSScore[0]}
+                      onChange={(event) => handleMinimumATSInputChange(event.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+                  <Slider
+                    value={minimumATSScore}
+                    onValueChange={setMinimumATSScore}
+                    min={1}
+                    max={100}
+                    step={1}
+                    disabled={saving}
+                  />
+                </div>
+              )}
             </CardContent>
           </Card>
 

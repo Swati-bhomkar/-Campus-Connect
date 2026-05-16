@@ -8,7 +8,7 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ["connection_request", "connection_accepted", "referral_update", "admin_notice", "post_relevant"],
+    enum: ["connection_request", "connection_accepted", "referral_update", "referral_rejected", "admin_notice", "post_relevant"],
     required: true,
   },
   title: {

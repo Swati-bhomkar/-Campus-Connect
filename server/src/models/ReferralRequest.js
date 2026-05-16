@@ -52,6 +52,10 @@ const referralRequestSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    autoRejected: {
+      type: Boolean,
+      default: false,
+    },
     atsScore: {
       type: Number,
       min: 0,

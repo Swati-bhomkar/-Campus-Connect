@@ -15,12 +15,19 @@ const normalizeReferralSettings = (user) => {
     50,
     Math.max(1, Number(user.maxResumesPerDay) || 3)
   );
+  const autoRejectLowATS = Boolean(user.autoRejectLowATS);
+  const minimumATSScore = Math.min(
+    100,
+    Math.max(1, Number(user.minimumATSScore) || 60)
+  );
 
   return {
     acceptingReferralRequests,
     availableForReferrals: acceptingReferralRequests,
     maxReferralsPerMonth,
     maxResumesPerDay,
+    autoRejectLowATS,
+    minimumATSScore,
   };
 };
 
@@ -307,7 +314,13 @@ export const updateReferralSettings = async (req, res) => {
       });
     }
 
-    const { acceptingReferralRequests, maxReferralsPerMonth, maxResumesPerDay } = req.body;
+    const {
+      acceptingReferralRequests,
+      maxReferralsPerMonth,
+      maxResumesPerDay,
+      autoRejectLowATS,
+      minimumATSScore,
+    } = req.body;
 
     if (typeof acceptingReferralRequests !== "boolean") {
       return res.status(400).json({
@@ -340,10 +353,31 @@ export const updateReferralSettings = async (req, res) => {
       });
     }
 
+    if (typeof autoRejectLowATS !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Auto ATS rejection must be true or false",
+      });
+    }
+
+    const normalizedMinimumATSScore = Number(minimumATSScore);
+    if (
+      !Number.isInteger(normalizedMinimumATSScore) ||
+      normalizedMinimumATSScore < 1 ||
+      normalizedMinimumATSScore > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Minimum ATS score must be between 1 and 100",
+      });
+    }
+
     req.user.acceptingReferralRequests = acceptingReferralRequests;
     req.user.availableForReferrals = acceptingReferralRequests;
     req.user.maxReferralsPerMonth = normalizedMaxReferrals;
     req.user.maxResumesPerDay = normalizedMaxResumes;
+    req.user.autoRejectLowATS = autoRejectLowATS;
+    req.user.minimumATSScore = normalizedMinimumATSScore;
     const updatedUser = await req.user.save();
 
     res.status(200).json({

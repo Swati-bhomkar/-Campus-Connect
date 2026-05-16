@@ -37,6 +37,11 @@ const normalizeUser = (user: User): User => {
       50,
       Math.max(1, Number(user.maxResumesPerDay) || 3)
     ),
+    autoRejectLowATS: Boolean(user.autoRejectLowATS),
+    minimumATSScore: Math.min(
+      100,
+      Math.max(1, Number(user.minimumATSScore) || 60)
+    ),
   };
 };
 

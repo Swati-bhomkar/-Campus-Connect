@@ -37,6 +37,7 @@ type ReferralRequest = Partial<MockReferralRequest> & {
   jobRole?: string;
   jobId?: string;
   skillsMatchScore?: number;
+  autoRejected?: boolean;
   atsScore?: number | null;
   atsReport?: {
     summary?: string;
@@ -97,10 +98,17 @@ export function ReferralRequestCard({ request, perspective, onAccept, onReject, 
               </p>
             </div>
           </div>
-          <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", status.cls)}>
-            <StatusIcon className="h-3 w-3" />
-            {status.label}
-          </span>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {request.autoRejected && (
+              <Badge className="border-red-200 bg-red-50 text-red-700 hover:bg-red-50">
+                Auto Rejected by ATS
+              </Badge>
+            )}
+            <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", status.cls)}>
+              <StatusIcon className="h-3 w-3" />
+              {status.label}
+            </span>
+          </div>
         </div>
 
         <div className="mt-3 rounded-lg bg-secondary/50 p-3">

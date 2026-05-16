@@ -28,6 +28,8 @@ export interface User {
   bio?: string;
   maxReferralsPerMonth?: number;
   maxResumesPerDay?: number;
+  autoRejectLowATS?: boolean;
+  minimumATSScore?: number;
 }
 
 export interface Connection {
@@ -97,7 +99,7 @@ export interface Post {
 export interface Notification {
   id: string;
   userId: string;
-  type: "connection_request" | "referral_update" | "admin_notice" | "post_relevant";
+  type: "connection_request" | "referral_update" | "referral_rejected" | "admin_notice" | "post_relevant";
   title: string;
   message: string;
   read: boolean;

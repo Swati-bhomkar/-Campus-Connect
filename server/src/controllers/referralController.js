@@ -39,6 +39,11 @@ const getAlumniReferralSettings = (alumni) => ({
     100,
     Math.max(1, Number(alumni.maxReferralsPerMonth) || 5)
   ),
+  autoRejectLowATS: Boolean(alumni.autoRejectLowATS),
+  minimumATSScore: Math.min(
+    100,
+    Math.max(1, Number(alumni.minimumATSScore) || 60)
+  ),
 });
 
 const serializeUser = (user) => {
@@ -81,6 +86,42 @@ const serializeAtsResult = (request) => ({
   weaknesses: Array.isArray(request.atsReport?.weaknesses) ? request.atsReport.weaknesses : [],
   recommendation: request.atsReport?.recommendation || "",
 });
+
+const readResumeText = async (resumeUrl) => {
+  const resumeBuffer = await fs.readFile(resolveResumePath(resumeUrl));
+  const parser = new PDFParse({ data: resumeBuffer });
+
+  try {
+    const parsedResume = await parser.getText();
+    const resumeText = String(parsedResume.text || "").trim();
+
+    if (!resumeText) {
+      throw new Error("Could not extract text from resume PDF");
+    }
+
+    return resumeText;
+  } finally {
+    await parser.destroy();
+  }
+};
+
+const applyAtsAnalysis = (request, analysis) => {
+  request.atsScore = analysis.atsScore;
+  request.atsReport = {
+    ...ATS_JSON_SHAPE,
+    summary: analysis.summary,
+    matchedSkills: analysis.matchedSkills,
+    missingSkills: analysis.missingSkills,
+    strengths: analysis.strengths,
+    weaknesses: analysis.weaknesses,
+    recommendation: analysis.recommendation,
+  };
+};
+
+const runAtsAnalysisForRequest = async (request, post) => {
+  const resumeText = await readResumeText(request.resumeUrl);
+  return analyzeWithLlm(resumeText.slice(0, 24000), buildJobText(post).slice(0, 12000));
+};
 
 const resolveResumePath = (resumeUrl) => {
   const rawUrl = String(resumeUrl || "").trim();
@@ -259,6 +300,11 @@ const serializeReferralRequest = (request) => {
     requester,
     alumni,
     referralPost,
+    autoRejected: Boolean(plain.autoRejected),
+    atsScore: typeof plain.atsScore === "number" ? plain.atsScore : null,
+    matchedSkills: Array.isArray(plain.atsReport?.matchedSkills) ? plain.atsReport.matchedSkills : [],
+    missingSkills: Array.isArray(plain.atsReport?.missingSkills) ? plain.atsReport.missingSkills : [],
+    atsSummary: plain.atsReport?.summary || "",
   };
 };
 
@@ -297,43 +343,17 @@ export const analyzeAts = async (req, res) => {
       });
     }
 
-    let resumeBuffer;
+    let analysis;
     try {
-      resumeBuffer = await fs.readFile(resolveResumePath(request.resumeUrl));
-    } catch (fileError) {
+      analysis = await runAtsAnalysisForRequest(request, post);
+    } catch (analysisError) {
       return res.status(400).json({
         success: false,
-        message: fileError.message || "Unable to read resume PDF",
+        message: analysisError.message || "Unable to analyze resume PDF",
       });
     }
 
-    const parser = new PDFParse({ data: resumeBuffer });
-    let parsedResume;
-    try {
-      parsedResume = await parser.getText();
-    } finally {
-      await parser.destroy();
-    }
-    const resumeText = String(parsedResume.text || "").trim();
-    if (!resumeText) {
-      return res.status(400).json({
-        success: false,
-        message: "Could not extract text from resume PDF",
-      });
-    }
-
-    const analysis = await analyzeWithLlm(resumeText.slice(0, 24000), buildJobText(post).slice(0, 12000));
-
-    request.atsScore = analysis.atsScore;
-    request.atsReport = {
-      ...ATS_JSON_SHAPE,
-      summary: analysis.summary,
-      matchedSkills: analysis.matchedSkills,
-      missingSkills: analysis.missingSkills,
-      strengths: analysis.strengths,
-      weaknesses: analysis.weaknesses,
-      recommendation: analysis.recommendation,
-    };
+    applyAtsAnalysis(request, analysis);
     await request.save();
 
     res.json({
@@ -450,7 +470,12 @@ export const createReferralRequest = async (req, res) => {
       });
     }
 
-    const { acceptingReferralRequests, maxReferralsPerMonth } = getAlumniReferralSettings(alumni);
+    const {
+      acceptingReferralRequests,
+      maxReferralsPerMonth,
+      autoRejectLowATS,
+      minimumATSScore,
+    } = getAlumniReferralSettings(alumni);
 
     if (!acceptingReferralRequests) {
       return res.status(403).json({
@@ -517,6 +542,27 @@ export const createReferralRequest = async (req, res) => {
       resumeUrl,
     });
 
+    let analysis = null;
+    if (autoRejectLowATS) {
+      try {
+        analysis = await runAtsAnalysisForRequest(referralRequest, post);
+      } catch (analysisError) {
+        console.error("[referrals:create] automatic ATS analysis failure:", analysisError);
+        return res.status(400).json({
+          success: false,
+          message: analysisError.message || "Failed to run ATS analysis for referral request",
+        });
+      }
+
+      applyAtsAnalysis(referralRequest, analysis);
+
+      if (analysis.atsScore < minimumATSScore) {
+        referralRequest.status = "rejected";
+        referralRequest.statusUpdatedAt = new Date();
+        referralRequest.autoRejected = true;
+      }
+    }
+
     try {
       await referralRequest.save();
       console.log("[referrals:create] save success:", referralRequest._id.toString());
@@ -525,15 +571,27 @@ export const createReferralRequest = async (req, res) => {
       throw saveError;
     }
 
-    Notification.create({
-      userId: alumni._id,
-      type: "referral_update",
-      title: "New Referral Request",
-      message: `${req.user.name} sent you a referral request for ${post.title} at ${post.company}`,
-      linkTo: "/alumni/requests",
-    }).catch((notificationError) => {
-      console.error("[referrals:create] notification failure:", notificationError);
-    });
+    if (referralRequest.autoRejected) {
+      Notification.create({
+        userId: requesterId,
+        type: "referral_rejected",
+        title: "Referral Request Rejected",
+        message: `Your referral request was automatically rejected because the ATS score (${analysis.atsScore}/100) was below the minimum threshold set by the alumni.`,
+        linkTo: "/student/referrals",
+      }).catch((notificationError) => {
+        console.error("[referrals:create] student notification failure:", notificationError);
+      });
+    } else {
+      Notification.create({
+        userId: alumni._id,
+        type: "referral_update",
+        title: "New Referral Request",
+        message: `${req.user.name} sent you a referral request for ${post.title} at ${post.company}`,
+        linkTo: "/alumni/requests",
+      }).catch((notificationError) => {
+        console.error("[referrals:create] notification failure:", notificationError);
+      });
+    }
 
     res.status(201).json({
       success: true,

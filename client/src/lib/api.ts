@@ -53,6 +53,11 @@ const normalizeUser = (user: any) => {
       50,
       Math.max(1, Number(user.maxResumesPerDay) || 3)
     ),
+    autoRejectLowATS: Boolean(user.autoRejectLowATS),
+    minimumATSScore: Math.min(
+      100,
+      Math.max(1, Number(user.minimumATSScore) || 60)
+    ),
   };
 };
 
@@ -205,6 +210,8 @@ export const updateReferralSettings = async (settings: {
   acceptingReferralRequests: boolean;
   maxReferralsPerMonth: number;
   maxResumesPerDay: number;
+  autoRejectLowATS: boolean;
+  minimumATSScore: number;
 }) => {
   const response = await fetch(`${API_BASE_URL}/api/users/referral-settings`, {
     method: "PUT",

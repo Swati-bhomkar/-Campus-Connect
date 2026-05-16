@@ -89,6 +89,16 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 3,
     },
+    autoRejectLowATS: {
+      type: Boolean,
+      default: false,
+    },
+    minimumATSScore: {
+      type: Number,
+      min: 1,
+      max: 100,
+      default: 60,
+    },
     joinedAt: {
       type: String,
       default: () => new Date().toISOString(),
