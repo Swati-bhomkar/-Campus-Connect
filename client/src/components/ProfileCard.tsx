@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ReputationBadge, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
+import { ReputationBadge, ReputationProgress, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
 import type { User } from "@/lib/mock-data";
 import { UserPlus, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -92,12 +92,16 @@ export function ProfileCard({ user, showActions = true, compact = false, classNa
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-foreground truncate">{displayName}</span>
               {user.role === "alumni" && <VerificationBadge status={user.companyVerified} />}
-              <ReputationBadge score={user.reputationScore} />
+              <ReputationBadge score={user.reputationScore} level={user.reputationLevel} />
             </div>
             <p className="text-sm text-muted-foreground mt-0.5">
               {user.role === "alumni" ? `${user.company} · Class of ${user.passOutYear}` : `Student · Class of ${user.passOutYear}`}
             </p>
             <p className="text-sm text-muted-foreground">{user.domain}</p>
+            <div className="mt-2 space-y-1">
+              <p className="text-xs text-muted-foreground">Level: {user.reputationLevel || "Beginner"}</p>
+              <ReputationProgress score={user.reputationScore} />
+            </div>
             {!compact && (
               <>
                 <div className="flex flex-wrap gap-1.5 mt-2">

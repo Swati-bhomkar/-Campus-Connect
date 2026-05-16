@@ -1,4 +1,5 @@
 import User from "../models/User.js";
+import { updateUserReputation } from "../utils/reputationEngine.js";
 
 const normalizeReferralSettings = (user) => {
   const acceptingReferralRequests =
@@ -41,6 +42,9 @@ const serializeUser = (user) => {
     ...userObject,
     id: userObject._id?.toString?.() || userObject.id,
     email: userObject.collegEmail,
+    reputationScore: Math.max(0, Math.min(100, Number(userObject.reputationScore) || 0)),
+    reputationLevel: userObject.reputationLevel || "Beginner",
+    reputationStats: userObject.reputationStats || {},
     ...normalizeReferralSettings(userObject),
   };
 };
@@ -273,7 +277,7 @@ export const updateCurrentUser = async (req, res) => {
       avatar: avatar || "",
     };
 
-    const updatedUser = await req.user.constructor.findByIdAndUpdate(
+    let updatedUser = await req.user.constructor.findByIdAndUpdate(
       userId,
       updateData,
       { new: true, runValidators: true }
@@ -285,6 +289,8 @@ export const updateCurrentUser = async (req, res) => {
         message: "User not found",
       });
     }
+
+    updatedUser = await updateUserReputation(userId);
 
     res.status(200).json({
       success: true,

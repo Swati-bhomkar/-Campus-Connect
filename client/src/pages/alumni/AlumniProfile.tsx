@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ReputationBadge, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
+import { ReputationBadge, ReputationProgress, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
 import { formatName, renderAvatar } from "@/lib/utils";
 import { User } from "@/lib/mock-data";
 import { getCurrentUser, updateCurrentUser as saveCurrentUser } from "@/lib/api";
@@ -170,10 +170,14 @@ export default function AlumniProfile() {
                     <h3 className="text-lg font-bold text-foreground">{displayName}</h3>
                   )}
                   <VerificationBadge status={user.companyVerified} />
-                  <ReputationBadge score={user.reputationScore} />
+                  <ReputationBadge score={user.reputationScore} level={user.reputationLevel} />
                 </div>
                 <p className="text-sm text-muted-foreground mt-0.5">{user.company} · Class of {user.passOutYear}</p>
                 <p className="text-sm text-muted-foreground">{user.domain}</p>
+                <div className="mt-2 max-w-sm space-y-1">
+                  <p className="text-xs text-muted-foreground">Level: {user.reputationLevel || "Beginner"}</p>
+                  <ReputationProgress score={user.reputationScore} />
+                </div>
                 {editing ? (
                   <Textarea
                     placeholder="Bio"
@@ -250,6 +254,7 @@ export default function AlumniProfile() {
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationScore}</p>
                 <p className="text-xs text-muted-foreground">Reputation</p>
+                <p className="text-xs text-muted-foreground">{user.reputationLevel || "Beginner"}</p>
               </div>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.referralCount}</p>

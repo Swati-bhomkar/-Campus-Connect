@@ -127,7 +127,7 @@ export default function AdminUsers() {
                     </div>
                   ) : <span className="text-sm text-muted-foreground">—</span>}
                 </TableCell>
-                <TableCell><ReputationBadge score={u.reputationScore} /></TableCell>
+                <TableCell><ReputationBadge score={u.reputationScore} level={u.reputationLevel} /></TableCell>
                 <TableCell>
                   <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">Active</Badge>
                 </TableCell>

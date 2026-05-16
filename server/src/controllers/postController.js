@@ -2,6 +2,7 @@ import Post from "../models/Post.js";
 import Connection from "../models/Connection.js";
 import ReferralRequest from "../models/ReferralRequest.js";
 import mongoose from "mongoose";
+import { updateUserReputation } from "../utils/reputationEngine.js";
 
 const activePostFilter = () => ({
   $or: [
@@ -152,7 +153,7 @@ const getPostAvailabilityByAuthor = async (authorIds) => {
       {
         $match: {
           alumniId: { $in: uniqueAuthorIds.map((id) => new mongoose.Types.ObjectId(id)) },
-          status: { $in: ["pending", "accepted"] },
+          status: { $in: ["pending", "accepted", "successful"] },
           createdAt: { $gte: monthStart, $lt: monthEnd },
         },
       },
@@ -215,6 +216,7 @@ export const createPost = async (req, res) => {
     });
 
     await post.save();
+    await updateUserReputation(authorId);
 
     // Return post with author info
     const postResponse = post.toObject();
@@ -437,6 +439,7 @@ export const deletePost = async (req, res) => {
     }
 
     await post.deleteOne();
+    await updateUserReputation(req.user._id);
 
     res.status(200).json({
       success: true,

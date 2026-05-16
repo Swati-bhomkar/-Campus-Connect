@@ -60,6 +60,42 @@ const userSchema = new mongoose.Schema(
     reputationScore: {
       type: Number,
       default: 0,
+      min: 0,
+      max: 100,
+    },
+    reputationLevel: {
+      type: String,
+      default: "Beginner",
+    },
+    reputationStats: {
+      connectionsCount: {
+        type: Number,
+        default: 0,
+      },
+      postsCount: {
+        type: Number,
+        default: 0,
+      },
+      acceptedReferrals: {
+        type: Number,
+        default: 0,
+      },
+      rejectedReferrals: {
+        type: Number,
+        default: 0,
+      },
+      successfulReferrals: {
+        type: Number,
+        default: 0,
+      },
+      activityScore: {
+        type: Number,
+        default: 0,
+      },
+      avgATSScore: {
+        type: Number,
+        default: 0,
+      },
     },
     referralCount: {
       type: Number,

@@ -2,6 +2,7 @@ import ReferralRequest from "../models/ReferralRequest.js";
 import Post from "../models/Post.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
+import { updateUserReputation } from "../utils/reputationEngine.js";
 import { validationResult } from "express-validator";
 import fs from "fs/promises";
 import path from "path";
@@ -355,6 +356,7 @@ export const analyzeAts = async (req, res) => {
 
     applyAtsAnalysis(request, analysis);
     await request.save();
+    await updateUserReputation(request.requesterId);
 
     res.json({
       success: true,
@@ -510,7 +512,7 @@ export const createReferralRequest = async (req, res) => {
     const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     const currentMonthRequestCount = await ReferralRequest.countDocuments({
       alumniId: alumni._id,
-      status: { $in: ["pending", "accepted"] },
+      status: { $in: ["pending", "accepted", "successful"] },
       createdAt: { $gte: monthStart, $lt: nextMonthStart },
     });
 
@@ -565,6 +567,8 @@ export const createReferralRequest = async (req, res) => {
 
     try {
       await referralRequest.save();
+      await updateUserReputation(requesterId);
+      await updateUserReputation(alumni._id);
       console.log("[referrals:create] save success:", referralRequest._id.toString());
     } catch (saveError) {
       console.error("[referrals:create] save failure:", saveError);
@@ -671,7 +675,7 @@ export const updateRequestStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    if (!["accepted", "rejected"].includes(status)) {
+    if (!["accepted", "rejected", "successful"].includes(status)) {
       return res.status(400).json({
         success: false,
         message: "Invalid status",
@@ -698,6 +702,8 @@ export const updateRequestStatus = async (req, res) => {
     request.status = status;
     request.statusUpdatedAt = new Date();
     await request.save();
+    await updateUserReputation(request.requesterId);
+    await updateUserReputation(request.alumniId);
 
     const populatedRequest = await ReferralRequest.findById(request._id)
       .populate("requesterId", "name email avatar role company registrationNumber")

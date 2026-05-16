@@ -1,8 +1,9 @@
 export type UserRole = "student" | "alumni" | "admin";
 export type ConnectionStatus = "pending" | "accepted" | "rejected";
-export type ReferralStatus = "pending" | "accepted" | "rejected" | "expired";
+export type ReferralStatus = "pending" | "accepted" | "rejected" | "successful" | "expired";
 export type PostType = "internship_achievement" | "hackathon_achievement" | "job_opening" | "internship_opening" | "referral_opportunity" | "event";
 export type VerificationStatus = "verified" | "pending" | "unverified";
+export type ReputationLevel = "Beginner" | "Active" | "Trusted" | "Top Contributor" | "Elite";
 
 export interface User {
   _id?: string;
@@ -20,6 +21,16 @@ export interface User {
   company?: string;
   companyVerified: VerificationStatus;
   reputationScore: number;
+  reputationLevel?: ReputationLevel;
+  reputationStats?: {
+    connectionsCount?: number;
+    postsCount?: number;
+    acceptedReferrals?: number;
+    rejectedReferrals?: number;
+    successfulReferrals?: number;
+    activityScore?: number;
+    avgATSScore?: number;
+  };
   referralCount: number;
   availableForReferrals: boolean;
   acceptingReferralRequests?: boolean;

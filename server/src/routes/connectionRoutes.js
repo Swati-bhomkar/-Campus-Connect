@@ -3,6 +3,7 @@ import { authenticateToken } from "../middleware/auth.js";
 import Connection from "../models/Connection.js";
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
+import { updateUserReputation } from "../utils/reputationEngine.js";
 
 const router = express.Router();
 
@@ -102,8 +103,8 @@ router.get("/", authenticateToken, async (req, res) => {
       ],
       status: "accepted",
     })
-      .populate("fromUserId", "name role avatar company domain passOutYear reputationScore")
-      .populate("toUserId", "name role avatar company domain passOutYear reputationScore")
+      .populate("fromUserId", "name role avatar company domain passOutYear reputationScore reputationLevel")
+      .populate("toUserId", "name role avatar company domain passOutYear reputationScore reputationLevel")
       .sort({ updatedAt: -1 })
       .lean();
 
@@ -124,6 +125,7 @@ router.get("/", authenticateToken, async (req, res) => {
           domain: connectedUser.domain,
           passOutYear: connectedUser.passOutYear,
           reputationScore: connectedUser.reputationScore,
+          reputationLevel: connectedUser.reputationLevel || "Beginner",
         },
         status: connection.status,
         purpose: connection.purpose,
@@ -283,6 +285,8 @@ router.put("/:id/accept", authenticateToken, async (req, res) => {
     // Update connection status
     connection.status = "accepted";
     await connection.save();
+    await updateUserReputation(connection.fromUserId);
+    await updateUserReputation(connection.toUserId);
 
     // Create notification for sender
     const recipientUser = await User.findById(currentUserId);

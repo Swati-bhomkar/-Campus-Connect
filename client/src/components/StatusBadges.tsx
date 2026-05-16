@@ -1,24 +1,46 @@
 import { cn } from "@/lib/utils";
 import type { VerificationStatus } from "@/lib/mock-data";
-import { BadgeCheck, Clock, ShieldAlert } from "lucide-react";
+import { BadgeCheck, Clock } from "lucide-react";
 
 interface ReputationBadgeProps {
   score: number;
+  level?: string;
   className?: string;
 }
 
-export function ReputationBadge({ score, className }: ReputationBadgeProps) {
-  const level = score >= 80 ? "high" : score >= 50 ? "mid" : "low";
+const clampScore = (score: number) => Math.max(0, Math.min(100, Number(score) || 0));
+
+export function getReputationColor(score: number) {
+  const normalizedScore = clampScore(score);
+  const level = normalizedScore >= 81 ? "elite" : normalizedScore >= 61 ? "top" : normalizedScore >= 41 ? "trusted" : normalizedScore >= 21 ? "active" : "beginner";
   const colors = {
-    high: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    mid: "bg-amber-50 text-amber-700 border-amber-200",
-    low: "bg-slate-50 text-slate-500 border-slate-200",
+    elite: "bg-violet-50 text-violet-700 border-violet-200",
+    top: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    trusted: "bg-sky-50 text-sky-700 border-sky-200",
+    active: "bg-amber-50 text-amber-700 border-amber-200",
+    beginner: "bg-slate-50 text-slate-500 border-slate-200",
   };
 
+  return colors[level];
+}
+
+export function ReputationBadge({ score, level, className }: ReputationBadgeProps) {
+  const normalizedScore = clampScore(score);
+
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium", colors[level], className)}>
-      ★ {score}
+    <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium", getReputationColor(normalizedScore), className)}>
+      Reputation: {normalizedScore}/100{level ? ` - ${level}` : ""}
     </span>
+  );
+}
+
+export function ReputationProgress({ score, className }: ReputationBadgeProps) {
+  const normalizedScore = clampScore(score);
+
+  return (
+    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-secondary", className)}>
+      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${normalizedScore}%` }} />
+    </div>
   );
 }
 

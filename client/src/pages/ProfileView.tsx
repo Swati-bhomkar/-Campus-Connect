@@ -4,7 +4,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ReputationBadge, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
+import { ReputationBadge, ReputationProgress, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
 import { getUserById as getUserByIdAPI, sendConnectionRequest, getConnectionStatus, cancelConnectionRequest } from "@/lib/api";
 import { formatName, renderAvatar } from "@/lib/utils";
 import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User as UserIcon, UserPlus, Settings } from "lucide-react";
@@ -145,12 +145,16 @@ export default function ProfileView() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-lg font-bold text-foreground">{displayName}</h3>
                   {user.role === "alumni" && <VerificationBadge status={user.companyVerified} />}
-                  <ReputationBadge score={user.reputationScore} />
+                  <ReputationBadge score={user.reputationScore} level={user.reputationLevel} />
                 </div>
                 <p className="text-sm text-muted-foreground mt-0.5">
                   {user.role === "alumni" ? `${user.company} · ` : "Student · "}Class of {user.passOutYear}
                 </p>
                 <p className="text-sm text-muted-foreground">{user.domain}</p>
+                <div className="mt-2 max-w-sm space-y-1">
+                  <p className="text-xs text-muted-foreground">Level: {user.reputationLevel || "Beginner"}</p>
+                  <ReputationProgress score={user.reputationScore} />
+                </div>
                 {user.bio && <p className="text-sm text-foreground mt-2">{user.bio}</p>}
                 {user.role === "alumni" && <div className="mt-2"><AvailabilityIndicator available={acceptingReferralRequests} /></div>}
               </div>
@@ -185,6 +189,7 @@ export default function ProfileView() {
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationScore}</p>
                 <p className="text-xs text-muted-foreground">Reputation</p>
+                <p className="text-xs text-muted-foreground">{user.reputationLevel || "Beginner"}</p>
               </div>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.referralCount}</p>

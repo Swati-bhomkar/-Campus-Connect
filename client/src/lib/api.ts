@@ -43,6 +43,9 @@ const normalizeUser = (user: any) => {
     _id: user._id || user.id,
     id: user.id || user._id,
     email: user.email || user.collegeEmail || user.collegEmail,
+    reputationScore: Math.max(0, Math.min(100, Number(user.reputationScore) || 0)),
+    reputationLevel: user.reputationLevel || "Beginner",
+    reputationStats: user.reputationStats || {},
     acceptingReferralRequests,
     availableForReferrals: acceptingReferralRequests,
     maxReferralsPerMonth: Math.min(
@@ -663,7 +666,7 @@ export const getReceivedReferralRequests = async () => {
  */
 export const updateReferralRequestStatus = async (
   requestId: string,
-  status: "accepted" | "rejected"
+  status: "accepted" | "rejected" | "successful"
 ) => {
   const response = await fetch(
     `${API_BASE_URL}/api/referrals/${requestId}/status`,

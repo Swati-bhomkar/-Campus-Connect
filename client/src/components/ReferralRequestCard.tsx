@@ -10,6 +10,7 @@ import { cn, formatName, normalizeBackendUrl, normalizeExternalUrl, renderAvatar
 const statusConfig: Record<string, { label: string; cls: string; icon: typeof Check }> = {
   pending: { label: "Pending", cls: "text-amber-600 bg-amber-50", icon: Clock },
   accepted: { label: "Accepted", cls: "text-emerald-600 bg-emerald-50", icon: Check },
+  successful: { label: "Successful", cls: "text-sky-600 bg-sky-50", icon: Check },
   rejected: { label: "Rejected", cls: "text-red-600 bg-red-50", icon: X },
   expired: { label: "Expired", cls: "text-slate-500 bg-slate-50", icon: AlertTriangle },
 };
@@ -54,12 +55,13 @@ interface ReferralRequestCardProps {
   perspective: "sender" | "receiver";
   onAccept?: (id: string) => void;
   onReject?: (id: string) => void;
+  onSuccessful?: (id: string) => void;
   onRunAts?: (id: string) => void;
   atsProcessing?: boolean;
   className?: string;
 }
 
-export function ReferralRequestCard({ request, perspective, onAccept, onReject, onRunAts, atsProcessing = false, className }: ReferralRequestCardProps) {
+export function ReferralRequestCard({ request, perspective, onAccept, onReject, onSuccessful, onRunAts, atsProcessing = false, className }: ReferralRequestCardProps) {
   const requestId = request.id || request._id || "";
   const otherUser =
     perspective === "sender"
@@ -221,6 +223,11 @@ export function ReferralRequestCard({ request, perspective, onAccept, onReject, 
                 <Check className="h-3.5 w-3.5 mr-1" /> Accept
               </Button>
             </div>
+          )}
+          {perspective === "receiver" && request.status === "accepted" && (
+            <Button size="sm" variant="outline" onClick={() => onSuccessful?.(requestId)}>
+              <Check className="h-3.5 w-3.5 mr-1" /> Mark Successful
+            </Button>
           )}
         </div>
       </CardContent>

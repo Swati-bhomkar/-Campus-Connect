@@ -49,7 +49,7 @@ export default function AlumniRequests() {
     fetchRequests();
   }, [authLoading, currentUser]);
 
-  const handleStatusUpdate = async (requestId: string, status: "accepted" | "rejected") => {
+  const handleStatusUpdate = async (requestId: string, status: "accepted" | "rejected" | "successful") => {
     if (!requestId) return;
 
     setProcessingIds(prev => new Set(prev).add(requestId));
@@ -128,6 +128,7 @@ export default function AlumniRequests() {
                     perspective="receiver"
                     onAccept={() => !processingIds.has(requestId) && handleStatusUpdate(requestId, "accepted")}
                     onReject={() => !processingIds.has(requestId) && handleStatusUpdate(requestId, "rejected")}
+                    onSuccessful={() => !processingIds.has(requestId) && handleStatusUpdate(requestId, "successful")}
                     onRunAts={() => !atsProcessingIds.has(requestId) && handleRunAtsAnalysis(requestId)}
                     atsProcessing={atsProcessingIds.has(requestId)}
                   />
