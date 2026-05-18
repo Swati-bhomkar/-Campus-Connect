@@ -5,7 +5,6 @@ import { ADMIN_NAV } from "@/lib/adminNav";
 import { getAdminDashboard } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { renderAvatar } from "@/lib/utils";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from "recharts";
 
 interface DashboardStats {
   totalUsers: number;
@@ -16,12 +15,18 @@ interface DashboardStats {
   referralMonthlyGrowthPercent: number;
   pendingVerifications: number;
   flaggedUsers: number;
+  topCompany?: {
+    company: string;
+    count: number;
+  };
 }
 
-interface MonthlyReferral {
-  month: string;
-  sent: number;
-  accepted: number;
+interface TopStudent {
+  id: string;
+  name: string;
+  avatar: string;
+  reputationScore: number;
+  reputationLevel: string;
 }
 
 interface TopAlumni {
@@ -34,7 +39,7 @@ interface TopAlumni {
 
 interface AdminDashboardData {
   stats: DashboardStats;
-  monthlyReferrals: MonthlyReferral[];
+  topStudents: TopStudent[];
   topAlumni: TopAlumni[];
 }
 
@@ -47,6 +52,7 @@ const emptyStats: DashboardStats = {
   referralMonthlyGrowthPercent: 0,
   pendingVerifications: 0,
   flaggedUsers: 0,
+  topCompany: { company: "", count: 0 },
 };
 
 export default function AdminDashboard() {
@@ -69,7 +75,7 @@ export default function AdminDashboard() {
         if (!cancelled) {
           setDashboard({
             stats: { ...emptyStats, ...(data?.stats || {}) },
-            monthlyReferrals: Array.isArray(data?.monthlyReferrals) ? data.monthlyReferrals : [],
+            topStudents: Array.isArray(data?.topStudents) ? data.topStudents : [],
             topAlumni: Array.isArray(data?.topAlumni) ? data.topAlumni : [],
           });
         }
@@ -96,7 +102,7 @@ export default function AdminDashboard() {
   }, []);
 
   const stats = dashboard?.stats || emptyStats;
-  const monthlyReferrals = dashboard?.monthlyReferrals || [];
+  const topStudents = dashboard?.topStudents || [];
   const topAlumni = dashboard?.topAlumni || [];
   const growth = Number(stats.referralMonthlyGrowthPercent) || 0;
   const trend = useMemo(
@@ -123,29 +129,35 @@ export default function AdminDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <StatsCard title="Total Users" value={loading ? "..." : stats.totalUsers} subtitle={`${stats.totalStudents} students / ${stats.totalAlumni} alumni`} />
         <StatsCard title="Total Referrals" value={loading ? "..." : stats.totalReferrals} subtitle={`${stats.acceptedReferrals} accepted`} trend={loading ? undefined : trend} />
-        <StatsCard title="Pending Verifications" value={loading ? "..." : stats.pendingVerifications} subtitle="Company verifications" />
+        <StatsCard
+          title="Top Company"
+          value={loading ? "..." : stats.topCompany?.company || "—"}
+          subtitle={loading ? "..." : `${stats.topCompany?.count || 0} users`}
+        />
         <StatsCard title="Flagged Users" value={loading ? "..." : stats.flaggedUsers} subtitle="Requires review" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-lg border bg-card p-5">
-          <h3 className="text-sm font-semibold text-foreground mb-4">Monthly Referrals</h3>
-          {loading ? (
-            <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">Loading referrals...</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={monthlyReferrals}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} />
-                <Bar dataKey="sent" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="accepted" fill="hsl(152, 60%, 36%)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-          <div className="flex gap-4 justify-center mt-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-primary" /> Sent</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: "hsl(152, 60%, 36%)" }} /> Accepted</span>
+          <h3 className="text-sm font-semibold text-foreground mb-4">Top Students by Reputation</h3>
+          <div className="space-y-3">
+            {loading ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Loading top students...</p>
+            ) : topStudents.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No student reputation data available.</p>
+            ) : (
+              topStudents.map((student, i) => (
+                <div key={student.id} className="flex items-center gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{i + 1}</span>
+                  {renderAvatar(student.avatar, student.name, "h-8 w-8 text-xs")}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{student.name}</p>
+                  </div>
+                  <span className="text-sm font-bold tabular-nums text-foreground">{student.reputationScore}</span>
+                  <span className="text-xs text-muted-foreground">{student.reputationLevel || "Student"}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
 

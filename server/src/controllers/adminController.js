@@ -129,6 +129,37 @@ const buildTopAlumni = async () => {
   }));
 };
 
+const buildTopStudentsByReputation = async () => {
+  const students = await User.find({ role: "student" })
+    .sort({ reputationScore: -1, name: 1 })
+    .limit(5)
+    .select("name avatar reputationScore reputationLevel")
+    .lean();
+
+  return students.map((student) => ({
+    id: student._id.toString(),
+    name: student.name,
+    avatar: student.avatar || "",
+    reputationScore: Number(student.reputationScore) || 0,
+    reputationLevel: student.reputationLevel || "Beginner",
+  }));
+};
+
+const buildTopCompany = async () => {
+  const rows = await User.aggregate([
+    { $match: { company: { $type: "string", $ne: "" } } },
+    { $project: { company: { $trim: { input: "$company" } } } },
+    { $match: { company: { $ne: "" } } },
+    { $group: { _id: "$company", count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $limit: 1 },
+    { $project: { _id: 0, company: "$_id", count: 1 } },
+  ]);
+
+  if (!rows.length) return { company: "", count: 0 };
+  return { company: rows[0].company, count: Number(rows[0].count) || 0 };
+};
+
 const buildCompanyDistribution = async () => {
   const companies = await User.aggregate([
     {
@@ -371,6 +402,8 @@ export const getAdminDashboard = async (req, res) => {
       flaggedAuthorIds,
       monthlyReferrals,
       topAlumni,
+      topStudents,
+      topCompany,
     ] = await Promise.all([
       User.countDocuments({}),
       User.countDocuments({ role: "student" }),
@@ -387,6 +420,8 @@ export const getAdminDashboard = async (req, res) => {
       Post.distinct("authorId", { flagged: true }),
       buildMonthlyReferralAnalytics(),
       buildTopAlumni(),
+      buildTopStudentsByReputation(),
+      buildTopCompany(),
     ]);
 
     res.status(200).json({
@@ -404,9 +439,12 @@ export const getAdminDashboard = async (req, res) => {
           ),
           pendingVerifications,
           flaggedUsers: flaggedAuthorIds.length,
+          topCompany: topCompany || { company: "", count: 0 },
         },
         monthlyReferrals,
         topAlumni,
+        topStudents,
+        topCompany,
       },
     });
   } catch (error) {
