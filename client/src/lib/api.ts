@@ -131,10 +131,28 @@ export const getAdminDashboard = async () => {
 };
 
 /**
+ * Get all datasets for the admin analytics page.
+ */
+export const getAdminAnalytics = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/analytics`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch admin analytics");
+  }
+
+  return data.analytics;
+};
+
+/**
  * Get last 6 months referral analytics for admin.
  */
 export const getAdminReferralAnalytics = async () => {
-  const response = await fetch(`${API_BASE_URL}/api/admin/analytics/referrals`, {
+  const response = await fetch(`${API_BASE_URL}/api/admin/analytics/referral-trends`, {
     method: "GET",
     headers: getAuthHeaders(),
   });
@@ -149,10 +167,46 @@ export const getAdminReferralAnalytics = async () => {
 };
 
 /**
+ * Get alumni company distribution for admin analytics.
+ */
+export const getAdminCompanyDistribution = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/analytics/company-distribution`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch company distribution");
+  }
+
+  return data.companyDistribution;
+};
+
+/**
+ * Get skill gap analytics for admin.
+ */
+export const getAdminSkillGap = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/analytics/skill-gap`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch skill gap analytics");
+  }
+
+  return data.skillGaps;
+};
+
+/**
  * Get top alumni leaderboard for admin.
  */
 export const getAdminTopAlumni = async () => {
-  const response = await fetch(`${API_BASE_URL}/api/admin/top-alumni`, {
+  const response = await fetch(`${API_BASE_URL}/api/admin/analytics/top-alumni`, {
     method: "GET",
     headers: getAuthHeaders(),
   });

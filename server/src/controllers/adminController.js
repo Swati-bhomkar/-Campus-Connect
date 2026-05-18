@@ -33,6 +33,13 @@ const calculateGrowthPercent = (current, previous) => {
   return Math.round(((current - previous) / previous) * 100);
 };
 
+const normalizeSkill = (skill) =>
+  String(skill || "")
+    .trim()
+    .replace(/\s+/g, " ");
+
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const buildMonthlyReferralAnalytics = async () => {
   const { start, end, months } = getLastSixMonthWindows();
 
@@ -125,6 +132,129 @@ const buildTopAlumni = async () => {
   }));
 };
 
+const buildCompanyDistribution = async () => {
+  const companies = await User.aggregate([
+    {
+      $match: {
+        role: "alumni",
+        company: { $type: "string", $ne: "" },
+      },
+    },
+    {
+      $project: {
+        company: { $trim: { input: "$company" } },
+      },
+    },
+    {
+      $match: {
+        company: { $ne: "" },
+      },
+    },
+    {
+      $group: {
+        _id: "$company",
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { count: -1, _id: 1 } },
+    { $limit: 8 },
+    {
+      $project: {
+        _id: 0,
+        company: "$_id",
+        count: 1,
+      },
+    },
+  ]);
+
+  return companies.map((item) => ({
+    company: item.company,
+    count: Number(item.count) || 0,
+  }));
+};
+
+const buildSkillGapAnalytics = async () => {
+  const supplyRows = await User.aggregate([
+    { $match: { role: { $in: ["student", "alumni"] } } },
+    { $unwind: "$skills" },
+    {
+      $project: {
+        skill: { $trim: { input: "$skills" } },
+      },
+    },
+    { $match: { skill: { $ne: "" } } },
+    {
+      $group: {
+        _id: { $toLower: "$skill" },
+        skill: { $first: "$skill" },
+        supplyCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  if (!supplyRows.length) return [];
+
+  const relevantPostTypes = [
+    "job_opening",
+    "internship_opening",
+    "referral_opportunity",
+  ];
+  const posts = await Post.find({ type: { $in: relevantPostTypes } })
+    .select("title description domain company metadata")
+    .lean();
+
+  const skillDemandCounts = new Map(
+    supplyRows.map((row) => [row._id, { skill: normalizeSkill(row.skill), demandCount: 0 }])
+  );
+
+  posts.forEach((post) => {
+    const metadataText = Object.values(post.metadata || {})
+      .flat()
+      .join(" ");
+    const searchableText = [
+      post.title,
+      post.description,
+      post.domain,
+      post.company,
+      metadataText,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    supplyRows.forEach((row) => {
+      const skill = normalizeSkill(row.skill);
+      if (!skill) return;
+
+      const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegExp(skill.toLowerCase())}([^a-z0-9]|$)`);
+      if (pattern.test(searchableText)) {
+        const current = skillDemandCounts.get(row._id);
+        current.demandCount += 1;
+      }
+    });
+  });
+
+  const maxDemand = Math.max(1, ...Array.from(skillDemandCounts.values()).map((item) => item.demandCount));
+  const maxSupply = Math.max(1, ...supplyRows.map((row) => Number(row.supplyCount) || 0));
+
+  return supplyRows
+    .map((row) => {
+      const demandCount = skillDemandCounts.get(row._id)?.demandCount || 0;
+      const supplyCount = Number(row.supplyCount) || 0;
+
+      return {
+        skill: normalizeSkill(row.skill),
+        demand: Math.round((demandCount / maxDemand) * 100),
+        supply: Math.round((supplyCount / maxSupply) * 100),
+        demandCount,
+        supplyCount,
+      };
+    })
+    .filter((item) => item.demandCount > 0 || item.supplyCount > 0)
+    .sort((a, b) => b.demandCount - a.demandCount || b.supplyCount - a.supplyCount || a.skill.localeCompare(b.skill))
+    .slice(0, 6);
+};
+
 export const getMonthlyReferralAnalytics = async (req, res) => {
   try {
     const monthlyReferrals = await buildMonthlyReferralAnalytics();
@@ -155,6 +285,72 @@ export const getTopAlumni = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to fetch top alumni",
+    });
+  }
+};
+
+export const getCompanyDistribution = async (req, res) => {
+  try {
+    const companyDistribution = await buildCompanyDistribution();
+
+    res.status(200).json({
+      success: true,
+      companyDistribution,
+    });
+  } catch (error) {
+    console.error("Get company distribution error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch company distribution",
+    });
+  }
+};
+
+export const getSkillGapAnalytics = async (req, res) => {
+  try {
+    const skillGaps = await buildSkillGapAnalytics();
+
+    res.status(200).json({
+      success: true,
+      skillGaps,
+    });
+  } catch (error) {
+    console.error("Get skill gap analytics error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch skill gap analytics",
+    });
+  }
+};
+
+export const getAdminAnalytics = async (req, res) => {
+  try {
+    const [
+      referralTrends,
+      companyDistribution,
+      skillGaps,
+      topAlumni,
+    ] = await Promise.all([
+      buildMonthlyReferralAnalytics(),
+      buildCompanyDistribution(),
+      buildSkillGapAnalytics(),
+      buildTopAlumni(),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      analytics: {
+        referralTrends,
+        companyDistribution,
+        skillGaps,
+        topAlumni,
+      },
+    });
+  } catch (error) {
+    console.error("Get admin analytics error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch admin analytics",
     });
   }
 };

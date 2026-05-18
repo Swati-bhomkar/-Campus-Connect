@@ -33,9 +33,7 @@ import AlumniProfile from "./pages/alumni/AlumniProfile";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminUsers from "./pages/admin/AdminUsers";
-import AdminVerifications from "./pages/admin/AdminVerifications";
 import AdminAnalytics from "./pages/admin/AdminAnalytics";
-import AdminSpam from "./pages/admin/AdminSpam";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminPosts from "./pages/admin/AdminPosts";
 
@@ -105,9 +103,7 @@ const App = () => (
           {/* Admin */}
           <Route path="/admin" element={<RequireRole allowedRoles={["admin"]}><AdminDashboard /></RequireRole>} />
           <Route path="/admin/users" element={<RequireRole allowedRoles={["admin"]}><AdminUsers /></RequireRole>} />
-          <Route path="/admin/verifications" element={<RequireRole allowedRoles={["admin"]}><AdminVerifications /></RequireRole>} />
           <Route path="/admin/analytics" element={<RequireRole allowedRoles={["admin"]}><AdminAnalytics /></RequireRole>} />
-          <Route path="/admin/spam" element={<RequireRole allowedRoles={["admin"]}><AdminSpam /></RequireRole>} />
           <Route path="/admin/posts" element={<RequireRole allowedRoles={["admin"]}><AdminPosts /></RequireRole>} />
           <Route path="/admin/settings" element={<RequireRole allowedRoles={["admin"]}><AdminSettings /></RequireRole>} />
 

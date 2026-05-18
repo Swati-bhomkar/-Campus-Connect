@@ -266,7 +266,6 @@ export const NOTIFICATIONS: Notification[] = [
   { id: "n2", userId: "u4", type: "connection_request", title: "Connection Pending", message: "Your connection request to Meera Nair is awaiting approval.", read: true, createdAt: "2025-03-15", linkTo: "/student/connections" },
   { id: "n3", userId: "u1", type: "connection_request", title: "New Connection Request", message: "Aditya Joshi wants to connect for career guidance.", read: false, createdAt: "2025-03-17", linkTo: "/alumni/connections" },
   { id: "n4", userId: "u1", type: "post_relevant", title: "New Post in Your Domain", message: "Karan Patel shared a hackathon achievement in Full Stack Development.", read: true, createdAt: "2025-03-10" },
-  { id: "n5", userId: "u15", type: "admin_notice", title: "Pending Verification", message: "Ananya Desai's company verification for Flipkart is awaiting review.", read: false, createdAt: "2025-03-19", linkTo: "/admin/verifications" },
 ];
 
 // Helper functions
