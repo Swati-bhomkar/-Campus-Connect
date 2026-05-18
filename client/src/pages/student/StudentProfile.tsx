@@ -258,7 +258,7 @@ export default function StudentProfile() {
               </div>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.referralCount}</p>
-                <p className="text-xs text-muted-foreground">Referrals</p>
+                <p className="text-xs text-muted-foreground">Referral Requests Sent</p>
               </div>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{connectionCount}</p>

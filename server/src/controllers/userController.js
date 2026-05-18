@@ -1,4 +1,5 @@
 import User from "../models/User.js";
+import ReferralRequest from "../models/ReferralRequest.js";
 import { updateUserReputation } from "../utils/reputationEngine.js";
 
 const normalizeReferralSettings = (user) => {
@@ -54,7 +55,56 @@ const validateProfileImage = (avatar) => {
   return null;
 };
 
-const serializeUser = (user) => {
+const getUserObjectId = (user) => user?._id || user?.id;
+
+const getDynamicReferralCount = async (user) => {
+  const userId = getUserObjectId(user);
+  if (!userId) return 0;
+
+  if (user.role === "alumni") {
+    return ReferralRequest.countDocuments({ alumniId: userId });
+  }
+
+  if (user.role === "student") {
+    return ReferralRequest.countDocuments({ requesterId: userId });
+  }
+
+  return 0;
+};
+
+const buildReferralCountMap = async (users) => {
+  const alumniIds = users
+    .filter((user) => user.role === "alumni")
+    .map(getUserObjectId)
+    .filter(Boolean);
+  const studentIds = users
+    .filter((user) => user.role === "student")
+    .map(getUserObjectId)
+    .filter(Boolean);
+
+  const [receivedCounts, sentCounts] = await Promise.all([
+    alumniIds.length
+      ? ReferralRequest.aggregate([
+          { $match: { alumniId: { $in: alumniIds } } },
+          { $group: { _id: "$alumniId", count: { $sum: 1 } } },
+        ])
+      : [],
+    studentIds.length
+      ? ReferralRequest.aggregate([
+          { $match: { requesterId: { $in: studentIds } } },
+          { $group: { _id: "$requesterId", count: { $sum: 1 } } },
+        ])
+      : [],
+  ]);
+
+  const countMap = new Map();
+  receivedCounts.forEach((item) => countMap.set(item._id.toString(), item.count));
+  sentCounts.forEach((item) => countMap.set(item._id.toString(), item.count));
+
+  return countMap;
+};
+
+const serializeUser = (user, referralCountOverride) => {
   if (!user) return null;
 
   const userObject = user.toObject ? user.toObject() : user;
@@ -67,8 +117,21 @@ const serializeUser = (user) => {
     reputationScore: Math.max(0, Math.min(100, Number(userObject.reputationScore) || 0)),
     reputationLevel: userObject.reputationLevel || "Beginner",
     reputationStats: userObject.reputationStats || {},
+    referralCount:
+      referralCountOverride !== undefined
+        ? Number(referralCountOverride) || 0
+        : Number(userObject.referralCount) || 0,
     ...normalizeReferralSettings(userObject),
   };
+};
+
+const serializeUsersWithReferralCounts = async (users) => {
+  const countMap = await buildReferralCountMap(users);
+
+  return users.map((user) => {
+    const userId = getUserObjectId(user)?.toString?.();
+    return serializeUser(user, countMap.get(userId) || 0);
+  });
 };
 
 /**
@@ -78,10 +141,11 @@ const serializeUser = (user) => {
 export const getCurrentUser = async (req, res) => {
   try {
     const user = req.user;
+    const referralCount = await getDynamicReferralCount(user);
 
     res.status(200).json({
       success: true,
-      user: serializeUser(user),
+      user: serializeUser(user, referralCount),
     });
   } catch (error) {
     console.error("Get current user error:", error);
@@ -107,7 +171,7 @@ export const getAllUsers = async (req, res) => {
     }
 
     const users = await User.find({}).select("-password").lean();
-    const userList = users.map(serializeUser);
+    const userList = await serializeUsersWithReferralCounts(users);
 
     res.status(200).json({
       success: true,
@@ -192,7 +256,7 @@ export const searchUsers = async (req, res) => {
       .lean();
 
     // Map _id to id and collegEmail to email
-    const userList = users.map(serializeUser);
+    const userList = await serializeUsersWithReferralCounts(users);
 
     res.status(200).json({
       success: true,
@@ -232,9 +296,11 @@ export const getUserById = async (req, res) => {
       });
     }
 
+    const referralCount = await getDynamicReferralCount(user);
+
     res.status(200).json({
       success: true,
-      user: serializeUser(user),
+      user: serializeUser(user, referralCount),
     });
   } catch (error) {
     console.error("Get user by ID error:", error);
@@ -321,11 +387,12 @@ export const updateCurrentUser = async (req, res) => {
     }
 
     updatedUser = await updateUserReputation(userId);
+    const referralCount = await getDynamicReferralCount(updatedUser);
 
     res.status(200).json({
       success: true,
       message: "Profile updated successfully",
-      user: serializeUser(updatedUser),
+      user: serializeUser(updatedUser, referralCount),
     });
   } catch (error) {
     console.error("Update current user error:", error);
@@ -415,11 +482,12 @@ export const updateReferralSettings = async (req, res) => {
     req.user.autoRejectLowATS = autoRejectLowATS;
     req.user.minimumATSScore = normalizedMinimumATSScore;
     const updatedUser = await req.user.save();
+    const referralCount = await getDynamicReferralCount(updatedUser);
 
     res.status(200).json({
       success: true,
       message: "Referral settings updated successfully",
-      user: serializeUser(updatedUser),
+      user: serializeUser(updatedUser, referralCount),
     });
   } catch (error) {
     console.error("Update referral settings error:", error);

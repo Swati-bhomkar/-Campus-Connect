@@ -257,7 +257,7 @@ export default function AlumniProfile() {
               </div>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.referralCount}</p>
-                <p className="text-xs text-muted-foreground">Referrals</p>
+                <p className="text-xs text-muted-foreground">Referral Requests Received</p>
               </div>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.maxReferralsPerMonth || "N/A"}</p>

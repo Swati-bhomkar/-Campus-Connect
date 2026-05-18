@@ -32,7 +32,7 @@ router.get("/analytics/company-distribution", getCompanyDistribution);
 // GET /api/admin/analytics/skill-gap - Skill demand/supply analytics
 router.get("/analytics/skill-gap", getSkillGapAnalytics);
 
-// GET /api/admin/analytics/top-alumni - Top 5 alumni by successful referrals and reputation
+// GET /api/admin/analytics/top-alumni - Top 5 alumni by received referral requests and reputation
 router.get("/analytics/top-alumni", getTopAlumni);
 
 // GET /api/admin/top-alumni - Backward-compatible top alumni endpoint

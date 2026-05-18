@@ -86,27 +86,24 @@ const buildTopAlumni = async () => {
           {
             $match: {
               $expr: {
-                $and: [
-                  { $eq: ["$alumniId", "$$alumniId"] },
-                  { $eq: ["$status", "successful"] },
-                ],
+                $eq: ["$alumniId", "$$alumniId"],
               },
             },
           },
           { $count: "count" },
         ],
-        as: "successfulReferralStats",
+        as: "referralRequestStats",
       },
     },
     {
       $addFields: {
-        successfulReferrals: {
-          $ifNull: [{ $arrayElemAt: ["$successfulReferralStats.count", 0] }, 0],
+        referralRequestsReceived: {
+          $ifNull: [{ $arrayElemAt: ["$referralRequestStats.count", 0] }, 0],
         },
         normalizedReputationScore: { $ifNull: ["$reputationScore", 0] },
       },
     },
-    { $sort: { successfulReferrals: -1, normalizedReputationScore: -1, name: 1 } },
+    { $sort: { referralRequestsReceived: -1, normalizedReputationScore: -1, name: 1 } },
     { $limit: 5 },
     {
       $project: {
@@ -116,7 +113,7 @@ const buildTopAlumni = async () => {
         company: 1,
         domain: 1,
         reputationScore: "$normalizedReputationScore",
-        referrals: "$successfulReferrals",
+        referrals: "$referralRequestsReceived",
       },
     },
   ]);
