@@ -112,15 +112,16 @@ const currentDayBounds = () => {
 
 const transformPost = (post, author = post.authorId, availability = {}) => {
   const settings = getReferralSettings(author);
+  const rawAuthorId = author?._id || post.authorId?._id || post.authorId;
 
   return {
   id: post._id.toString(),
-  authorId: author?._id ? author._id.toString() : post.authorId.toString(),
+  authorId: rawAuthorId?.toString?.() || "",
   type: post.type,
   title: post.title,
   description: post.description,
-  company: post.company,
-  domain: post.domain,
+  company: post.company || author?.company || "Unknown Company",
+  domain: post.domain || author?.domain || "",
   batch: author?.passOutYear,
   createdAt: post.createdAt.toISOString(),
   expiresAt: post.expiresAt ? post.expiresAt.toISOString() : null,
@@ -130,6 +131,7 @@ const transformPost = (post, author = post.authorId, availability = {}) => {
   authorName: author?.name || "",
   authorAvatar: author?.avatar || "",
   authorCompany: author?.company || "",
+  authorSkills: Array.isArray(author?.skills) ? author.skills : [],
   authorAcceptingReferralRequests: settings.acceptingReferralRequests,
   authorCanSendReferralRequest:
     settings.acceptingReferralRequests &&
@@ -140,6 +142,8 @@ const transformPost = (post, author = post.authorId, availability = {}) => {
   authorMaxResumesPerDay: settings.maxResumesPerDay,
   };
 };
+
+const adminAuthorFields = "name avatar company domain passOutYear skills acceptingReferralRequests availableForReferrals maxReferralsPerMonth maxResumesPerDay";
 
 const getPostAvailabilityByAuthor = async (authorIds) => {
   const uniqueAuthorIds = [...new Set(authorIds.map((id) => id?.toString()).filter(Boolean))];
@@ -228,6 +232,7 @@ export const createPost = async (req, res) => {
     postResponse.authorName = req.user.name;
     postResponse.authorAvatar = req.user.avatar || "";
     postResponse.authorCompany = req.user.company || "";
+    postResponse.authorSkills = Array.isArray(req.user.skills) ? req.user.skills : [];
     postResponse.authorAcceptingReferralRequests =
       req.user.acceptingReferralRequests !== undefined
         ? Boolean(req.user.acceptingReferralRequests)
@@ -318,7 +323,7 @@ export const getFeedPosts = async (req, res) => {
       ...activePostFilter(),
     })
       .sort({ createdAt: -1 })
-      .populate("authorId", "name avatar company passOutYear acceptingReferralRequests availableForReferrals maxReferralsPerMonth maxResumesPerDay")
+      .populate("authorId", adminAuthorFields)
       .lean();
 
     const availabilityByAuthor = await getPostAvailabilityByAuthor(posts.map(post => post.authorId?._id || post.authorId));
@@ -341,6 +346,124 @@ export const getFeedPosts = async (req, res) => {
 };
 
 /**
+ * Get all posts for admin moderation
+ * GET /api/posts/admin/all
+ */
+export const getAdminPosts = async (req, res) => {
+  try {
+    const posts = await Post.find({})
+      .sort({ createdAt: -1 })
+      .populate("authorId", adminAuthorFields)
+      .lean();
+
+    const availabilityByAuthor = await getPostAvailabilityByAuthor(
+      posts.map(post => post.authorId?._id || post.authorId)
+    );
+    const transformedPosts = posts.map(post => {
+      const authorId = post.authorId?._id?.toString?.() || post.authorId?.toString?.();
+      return transformPost(post, post.authorId, availabilityByAuthor[authorId] || {});
+    });
+
+    res.status(200).json({
+      success: true,
+      posts: transformedPosts,
+    });
+  } catch (error) {
+    console.error("Get admin posts error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch posts",
+    });
+  }
+};
+
+/**
+ * Toggle or set flagged status for a post as admin
+ * PATCH /api/posts/admin/:id/flag
+ */
+export const updateAdminPostFlag = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid post ID",
+      });
+    }
+
+    const post = await Post.findById(id);
+    if (!post) {
+      return res.status(404).json({
+        success: false,
+        message: "Post not found",
+      });
+    }
+
+    post.flagged = typeof req.body.flagged === "boolean" ? req.body.flagged : !post.flagged;
+    await post.save();
+    await updateUserReputation(post.authorId);
+
+    const populatedPost = await Post.findById(id)
+      .populate("authorId", adminAuthorFields)
+      .lean();
+    const transformedPost = transformPost(populatedPost, populatedPost.authorId);
+
+    res.status(200).json({
+      success: true,
+      message: post.flagged ? "Post flagged successfully" : "Post unflagged successfully",
+      post: transformedPost,
+    });
+  } catch (error) {
+    console.error("Admin flag post error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update post flag",
+    });
+  }
+};
+
+/**
+ * Delete any post as admin
+ * DELETE /api/posts/admin/:id
+ */
+export const deleteAdminPost = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid post ID",
+      });
+    }
+
+    const post = await Post.findById(id);
+    if (!post) {
+      return res.status(404).json({
+        success: false,
+        message: "Post not found",
+      });
+    }
+
+    const authorId = post.authorId;
+    await post.deleteOne();
+    await updateUserReputation(authorId);
+
+    res.status(200).json({
+      success: true,
+      message: "Post deleted successfully",
+    });
+  } catch (error) {
+    console.error("Admin delete post error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete post",
+    });
+  }
+};
+
+/**
  * Get a single post by ID
  * GET /api/posts/:id
  */
@@ -356,7 +479,7 @@ export const getPostById = async (req, res) => {
       status: "published",
       ...activePostFilter(),
     })
-      .populate("authorId", "name avatar company passOutYear acceptingReferralRequests availableForReferrals maxReferralsPerMonth maxResumesPerDay")
+      .populate("authorId", adminAuthorFields)
       .lean();
 
     if (!post) {

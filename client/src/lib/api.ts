@@ -508,6 +508,60 @@ export const deletePost = async (id: string) => {
 };
 
 /**
+ * Get all posts for admin moderation
+ */
+export const getAdminPosts = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/posts/admin/all`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch posts");
+  }
+
+  return data.posts;
+};
+
+/**
+ * Delete any post as admin
+ */
+export const deleteAdminPost = async (id: string) => {
+  const response = await fetch(`${API_BASE_URL}/api/posts/admin/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to delete post");
+  }
+
+  return data;
+};
+
+/**
+ * Toggle a post's flagged status as admin
+ */
+export const toggleAdminPostFlag = async (id: string) => {
+  const response = await fetch(`${API_BASE_URL}/api/posts/admin/${id}/flag`, {
+    method: "PATCH",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update post flag");
+  }
+
+  return data.post;
+};
+
+/**
  * Get current user's posts
  */
 export const getMyPosts = async () => {

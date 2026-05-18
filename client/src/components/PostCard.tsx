@@ -50,6 +50,8 @@ interface Post {
   authorAcceptingReferralRequests?: boolean;
   authorCanSendReferralRequest?: boolean;
   authorCanAcceptResumeReview?: boolean;
+  authorCompany?: string;
+  authorSkills?: string[];
 
   title: string;
   description: string;
@@ -105,7 +107,7 @@ export function PostCard({ post, className, onDelete, onFlag, showAdminActions, 
 const author = {
   name: post.authorName || "Unknown User",
   avatar: post.authorAvatar || "",
-  company: post.company,
+  company: post.authorCompany || post.company || "Unknown Company",
 };
   const config = typeConfig[post.type] || typeConfig.job_opening;
   const Icon = config.icon;
@@ -124,7 +126,7 @@ const author = {
             <div>
               <span className="text-sm font-medium text-foreground">{author?.name}</span>
               <p className="text-xs text-muted-foreground">
-                {author?.company && `${author.company} · `}{new Date(post.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                {author.company} - {new Date(post.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
               </p>
             </div>
           </div>
@@ -197,7 +199,10 @@ const author = {
         {/* Metadata rendering - conditional based on metadata existence */}
         <div className="mt-3 flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
           <span className="rounded bg-secondary px-2 py-0.5">{post.domain}</span>
-          <span className="rounded bg-secondary px-2 py-0.5">{post.company}</span>
+          <span className="rounded bg-secondary px-2 py-0.5">{post.company || "Unknown Company"}</span>
+          {post.authorSkills?.slice(0, 4).map(skill => (
+            <span key={skill} className="rounded bg-secondary px-2 py-0.5">{skill}</span>
+          ))}
           
           {/* New metadata rendering - only if metadata exists */}
           {post.metadata ? (
@@ -407,4 +412,5 @@ const author = {
     </Card>
   );
 }
+
 
