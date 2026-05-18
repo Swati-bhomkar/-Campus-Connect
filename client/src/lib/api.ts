@@ -113,6 +113,60 @@ export const getAllUsers = async () => {
 };
 
 /**
+ * Get admin dashboard stats, referral chart data, and top alumni.
+ */
+export const getAdminDashboard = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/dashboard`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch admin dashboard");
+  }
+
+  return data.dashboard;
+};
+
+/**
+ * Get last 6 months referral analytics for admin.
+ */
+export const getAdminReferralAnalytics = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/analytics/referrals`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch referral analytics");
+  }
+
+  return data.monthlyReferrals;
+};
+
+/**
+ * Get top alumni leaderboard for admin.
+ */
+export const getAdminTopAlumni = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/top-alumni`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch top alumni");
+  }
+
+  return data.topAlumni;
+};
+
+/**
  * Search users with filters
  */
 export const searchUsers = async (filters: {

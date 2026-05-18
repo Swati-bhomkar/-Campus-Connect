@@ -12,6 +12,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import postRoutes from "./routes/postRoutes.js";
 import referralRoutes from "./routes/referralRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 // Load environment variables
 dotenv.config();
@@ -78,6 +79,9 @@ app.use("/api/posts", postRoutes);
 
 // Referral routes
 app.use("/api/referrals", referralRoutes);
+
+// Admin analytics routes
+app.use("/api/admin", adminRoutes);
 
 // Chatbot routes
 app.use("/api/chat", chatRoutes);
