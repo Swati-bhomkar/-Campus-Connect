@@ -13,6 +13,7 @@ import postRoutes from "./routes/postRoutes.js";
 import referralRoutes from "./routes/referralRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import settingsRoutes from "./routes/settingsRoutes.js";
 
 // Load environment variables
 dotenv.config();
@@ -61,6 +62,9 @@ app.get("/health", (req, res) => {
 
 // Auth routes
 app.use("/api/auth", authRoutes);
+
+// Public settings routes
+app.use("/api/settings", settingsRoutes);
 
 // User routes
 app.use("/api/users", userRoutes);

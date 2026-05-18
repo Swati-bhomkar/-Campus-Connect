@@ -249,7 +249,7 @@ export default function AlumniProfile() {
         <Card className="mb-6">
           <CardHeader><CardTitle className="text-sm text-muted-foreground">Stats</CardTitle></CardHeader>
           <CardContent className="pt-0">
-            <div className="grid grid-cols-4 gap-4 text-center">
+            <div className="grid grid-cols-3 gap-4 text-center">
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationScore}</p>
                 <p className="text-xs text-muted-foreground">Reputation</p>
@@ -260,12 +260,8 @@ export default function AlumniProfile() {
                 <p className="text-xs text-muted-foreground">Referral Requests Received</p>
               </div>
               <div>
-                <p className="text-2xl font-bold tabular-nums text-foreground">{user.maxReferralsPerMonth || "N/A"}</p>
-                <p className="text-xs text-muted-foreground">Monthly Cap</p>
-              </div>
-              <div>
-                <p className="text-2xl font-bold tabular-nums text-foreground">{user.maxResumesPerDay || "N/A"}</p>
-                <p className="text-xs text-muted-foreground">Daily Cap</p>
+                <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationStats?.acceptedReferrals ?? 0}</p>
+                <p className="text-xs text-muted-foreground">Referral Requests Accepted</p>
               </div>
             </div>
           </CardContent>

@@ -221,6 +221,65 @@ export const getAdminTopAlumni = async () => {
 };
 
 /**
+ * Get public registration settings.
+ */
+export const getPublicSettings = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/settings/public`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch settings");
+  }
+
+  return data.settings;
+};
+
+/**
+ * Get admin platform settings.
+ */
+export const getAdminSettings = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/settings`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch settings");
+  }
+
+  return data.settings;
+};
+
+/**
+ * Update admin platform settings.
+ */
+export const updateAdminSettings = async (settings: {
+  allowedEmailDomains: string[];
+  globalReferralLimit: number;
+  autoPromoteAlumni: boolean;
+}) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/settings`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(settings),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to save settings");
+  }
+
+  return data.settings;
+};
+
+/**
  * Search users with filters
  */
 export const searchUsers = async (filters: {

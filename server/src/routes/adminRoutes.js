@@ -7,6 +7,7 @@ import {
   getSkillGapAnalytics,
   getTopAlumni,
 } from "../controllers/adminController.js";
+import { getAdminSettings, updateAdminSettings } from "../controllers/settingsController.js";
 import { authenticateToken, requireAdmin } from "../middleware/auth.js";
 
 const router = express.Router();
@@ -16,6 +17,10 @@ router.use(requireAdmin);
 
 // GET /api/admin/dashboard - Dashboard overview stats, chart data, and leaderboard
 router.get("/dashboard", getAdminDashboard);
+
+// GET/PUT /api/admin/settings - Platform settings
+router.get("/settings", getAdminSettings);
+router.put("/settings", updateAdminSettings);
 
 // GET /api/admin/analytics - All analytics page datasets
 router.get("/analytics", getAdminAnalytics);

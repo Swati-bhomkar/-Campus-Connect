@@ -5,6 +5,7 @@ import bcryptjs from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { verifyAlumni } from "../config/alumniDatabase.js";
+import { isEmailDomainAllowed, maybePromoteStudentToAlumni } from "../services/settingsService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -141,6 +142,15 @@ export const registerStudent = async (req, res) => {
     }
 
     // Validation: Check if email already exists
+    const emailAllowed = await isEmailDomainAllowed(email);
+    if (!emailAllowed) {
+      return res.status(400).json({
+        success: false,
+        message: "Email domain is not allowed for student registration",
+      });
+    }
+
+    // Validation: Check if email already exists
     const existingUser = await User.findOne({ collegEmail: email.toLowerCase() });
     if (existingUser) {
       return res.status(409).json({
@@ -253,12 +263,24 @@ export const loginUser = async (req, res) => {
       });
     }
 
+    if (user.role === "student") {
+      const emailAllowed = await isEmailDomainAllowed(user.collegEmail);
+      if (!emailAllowed) {
+        return res.status(403).json({
+          success: false,
+          message: "Your email domain is no longer allowed for student login",
+        });
+      }
+    }
+
     // Generate JWT token
     const token = jwt.sign(
       { id: user._id },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
+
+    user = await maybePromoteStudentToAlumni(user);
 
     // Return success response (exclude password)
     const userResponse = user.toObject();

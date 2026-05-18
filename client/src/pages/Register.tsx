@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -49,6 +49,7 @@ export default function StudentRegister() {
   const [collegeEmail, setCollegeEmail] = useState("");
   const [passOutYear, setPassOutYear] = useState("");
   const [emailValid, setEmailValid] = useState<boolean | null>(null);
+  const [allowedEmailDomains, setAllowedEmailDomains] = useState<string[]>([]);
 
   // Step 3: Domain & Skills (optional)
   const [domain, setDomain] = useState("");
@@ -58,6 +59,28 @@ export default function StudentRegister() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
+
+  useEffect(() => {
+    const fetchSettings = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/settings/public`);
+        const data = await response.json();
+        if (response.ok && Array.isArray(data.settings?.allowedEmailDomains)) {
+          setAllowedEmailDomains(data.settings.allowedEmailDomains);
+        }
+      } catch (error) {
+        console.error("Failed to fetch registration settings:", error);
+      }
+    };
+
+    void fetchSettings();
+  }, []);
+
+  useEffect(() => {
+    if (!collegeEmail) return;
+    const domain = collegeEmail.split("@")[1]?.toLowerCase();
+    setEmailValid(collegeEmail.length > 5 ? Boolean(domain && allowedEmailDomains.includes(domain)) : null);
+  }, [allowedEmailDomains, collegeEmail]);
 
   const handleRegister = async () => {
     setIsSubmitting(true);
@@ -106,7 +129,8 @@ export default function StudentRegister() {
   const validateEmail = (email: string) => {
     setCollegeEmail(email);
     if (email.length > 5) {
-      setEmailValid(email.endsWith("@klebcahubli.in"));
+      const domain = email.split("@")[1]?.toLowerCase();
+      setEmailValid(Boolean(domain && allowedEmailDomains.includes(domain)));
     } else {
       setEmailValid(null);
     }
@@ -159,6 +183,7 @@ export default function StudentRegister() {
   const passwordsMatch = password.length >= 8 && password === confirmPassword;
   const canProceedStep1 = verificationResult === "success";
   const canProceedStep2 = passwordsMatch && emailValid === true && passOutYear !== "";
+  const allowedDomainText = allowedEmailDomains.map(domain => `@${domain}`).join(", ");
 
   const totalSteps = 3;
 
@@ -287,7 +312,7 @@ export default function StudentRegister() {
                   <Label>College Email</Label>
                   <Input
                     type="email"
-                    placeholder="name@klebcahubli.in"
+                    placeholder={allowedEmailDomains[0] ? `name@${allowedEmailDomains[0]}` : "name@allowed-domain"}
                     value={collegeEmail}
                     onChange={(e) => validateEmail(e.target.value)}
                   />
@@ -298,7 +323,7 @@ export default function StudentRegister() {
                   )}
                   {emailValid === false && (
                     <p className="text-xs text-destructive flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3" /> Must end with @klebcahubli.in
+                      <AlertCircle className="h-3 w-3" /> Must end with {allowedDomainText || "an allowed domain"}
                     </p>
                   )}
                 </div>

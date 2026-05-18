@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import Notification from "../models/Notification.js";
 import { updateUserReputation } from "../utils/reputationEngine.js";
 import { validationResult } from "express-validator";
+import { getAppSettings } from "../services/settingsService.js";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -29,23 +30,28 @@ const activePostFilter = () => ({
   ],
 });
 
-const getAlumniReferralSettings = (alumni) => ({
-  acceptingReferralRequests:
+const getAlumniReferralSettings = async (alumni) => {
+  const appSettings = await getAppSettings();
+  const alumniLimit = Math.min(
+    100,
+    Math.max(1, Number(alumni.maxReferralsPerMonth) || appSettings.globalReferralLimit)
+  );
+
+  return {
+    acceptingReferralRequests:
     alumni.acceptingReferralRequests !== undefined
       ? Boolean(alumni.acceptingReferralRequests)
       : alumni.availableForReferrals !== undefined
         ? Boolean(alumni.availableForReferrals)
         : true,
-  maxReferralsPerMonth: Math.min(
-    100,
-    Math.max(1, Number(alumni.maxReferralsPerMonth) || 5)
-  ),
-  autoRejectLowATS: Boolean(alumni.autoRejectLowATS),
-  minimumATSScore: Math.min(
-    100,
-    Math.max(1, Number(alumni.minimumATSScore) || 60)
-  ),
-});
+    maxReferralsPerMonth: Math.min(appSettings.globalReferralLimit, alumniLimit),
+    autoRejectLowATS: Boolean(alumni.autoRejectLowATS),
+    minimumATSScore: Math.min(
+      100,
+      Math.max(1, Number(alumni.minimumATSScore) || 60)
+    ),
+  };
+};
 
 const serializeUser = (user) => {
   if (!user) return null;
@@ -477,7 +483,7 @@ export const createReferralRequest = async (req, res) => {
       maxReferralsPerMonth,
       autoRejectLowATS,
       minimumATSScore,
-    } = getAlumniReferralSettings(alumni);
+    } = await getAlumniReferralSettings(alumni);
 
     if (!acceptingReferralRequests) {
       return res.status(403).json({
