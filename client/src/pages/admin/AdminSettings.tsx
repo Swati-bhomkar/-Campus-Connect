@@ -7,18 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
+import { ADMIN_NAV } from "@/lib/adminNav";
 import { USERS } from "@/lib/mock-data";
-import { LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings, Plus, X, Save } from "lucide-react";
+import { Plus, X, Save } from "lucide-react";
 
 const ADMIN = USERS.find(u => u.id === "u15")!;
-const NAV = [
-  { title: "Overview", url: "/admin", icon: LayoutDashboard },
-  { title: "Users", url: "/admin/users", icon: Users },
-  { title: "Verifications", url: "/admin/verifications", icon: BadgeCheck },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-  { title: "Spam & Abuse", url: "/admin/spam", icon: ShieldAlert },
-  { title: "Settings", url: "/admin/settings", icon: Settings },
-];
 
 export default function AdminSettings() {
   const [domains, setDomains] = useState(["college.edu"]);
@@ -34,7 +27,7 @@ export default function AdminSettings() {
   };
 
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
+    <DashboardLayout navItems={ADMIN_NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
       <div className="max-w-2xl mx-auto">
         <h2 className="text-xl font-bold text-foreground mb-1">System Settings</h2>
         <p className="text-sm text-muted-foreground mb-6">Configure platform rules and constraints</p>

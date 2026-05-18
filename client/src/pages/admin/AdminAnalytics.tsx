@@ -1,23 +1,15 @@
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { ADMIN_NAV } from "@/lib/adminNav";
 import { USERS, ANALYTICS } from "@/lib/mock-data";
-import { LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 
 const ADMIN = USERS.find(u => u.id === "u15")!;
-const NAV = [
-  { title: "Overview", url: "/admin", icon: LayoutDashboard },
-  { title: "Users", url: "/admin/users", icon: Users },
-  { title: "Verifications", url: "/admin/verifications", icon: BadgeCheck },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-  { title: "Spam & Abuse", url: "/admin/spam", icon: ShieldAlert },
-  { title: "Settings", url: "/admin/settings", icon: Settings },
-];
 
 const PIE_COLORS = ["hsl(220, 60%, 20%)", "hsl(215, 40%, 40%)", "hsl(210, 30%, 55%)", "hsl(205, 25%, 65%)", "hsl(200, 20%, 75%)", "hsl(195, 15%, 80%)", "hsl(190, 10%, 85%)", "hsl(185, 10%, 90%)"];
 
 export default function AdminAnalytics() {
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
+    <DashboardLayout navItems={ADMIN_NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
       <h2 className="text-xl font-bold text-foreground mb-1">Analytics</h2>
       <p className="text-sm text-muted-foreground mb-6">Platform insights and trends</p>
 

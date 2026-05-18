@@ -1,18 +1,11 @@
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ADMIN_NAV } from "@/lib/adminNav";
 import { USERS } from "@/lib/mock-data";
-import { LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings, AlertTriangle, Clock } from "lucide-react";
+import { ShieldAlert, AlertTriangle, Clock } from "lucide-react";
 
 const ADMIN = USERS.find(u => u.id === "u15")!;
-const NAV = [
-  { title: "Overview", url: "/admin", icon: LayoutDashboard },
-  { title: "Users", url: "/admin/users", icon: Users },
-  { title: "Verifications", url: "/admin/verifications", icon: BadgeCheck },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-  { title: "Spam & Abuse", url: "/admin/spam", icon: ShieldAlert },
-  { title: "Settings", url: "/admin/settings", icon: Settings },
-];
 
 const auditLogs = [
   { id: 1, action: "User verified", detail: "Ananya Desai — company verification submitted", timestamp: "2025-03-19 14:30", severity: "info" as const },
@@ -23,7 +16,7 @@ const auditLogs = [
 
 export default function AdminSpam() {
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
+    <DashboardLayout navItems={ADMIN_NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
       <h2 className="text-xl font-bold text-foreground mb-1">Spam & Abuse Detection</h2>
       <p className="text-sm text-muted-foreground mb-6">Flagged users and system audit logs</p>
 

@@ -1,23 +1,14 @@
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { StatsCard } from "@/components/StatsCard";
+import { ADMIN_NAV } from "@/lib/adminNav";
 import { USERS, ANALYTICS } from "@/lib/mock-data";
-import { LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings, Newspaper } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell } from "recharts";
 
 const ADMIN = USERS.find(u => u.id === "u15")!;
-const NAV = [
-  { title: "Overview", url: "/admin", icon: LayoutDashboard },
-  { title: "Users", url: "/admin/users", icon: Users },
-  { title: "Verifications", url: "/admin/verifications", icon: BadgeCheck },
-  { title: "Posts", url: "/admin/posts", icon: Newspaper },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-  { title: "Spam & Abuse", url: "/admin/spam", icon: ShieldAlert },
-  { title: "Settings", url: "/admin/settings", icon: Settings },
-];
 
 export default function AdminDashboard() {
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
+    <DashboardLayout navItems={ADMIN_NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
       <div className="mb-6">
         <h2 className="text-xl font-bold text-foreground">Admin Dashboard</h2>
         <p className="text-sm text-muted-foreground">Platform overview and management</p>

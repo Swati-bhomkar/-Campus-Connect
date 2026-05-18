@@ -1,20 +1,11 @@
 import { useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PostCard } from "@/components/PostCard";
+import { ADMIN_NAV } from "@/lib/adminNav";
 import { USERS, POSTS, type Post } from "@/lib/mock-data";
-import { LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings, Newspaper } from "lucide-react";
 import { toast } from "sonner";
 
 const ADMIN = USERS.find(u => u.id === "u15")!;
-const NAV = [
-  { title: "Overview", url: "/admin", icon: LayoutDashboard },
-  { title: "Users", url: "/admin/users", icon: Users },
-  { title: "Verifications", url: "/admin/verifications", icon: BadgeCheck },
-  { title: "Posts", url: "/admin/posts", icon: Newspaper },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-  { title: "Spam & Abuse", url: "/admin/spam", icon: ShieldAlert },
-  { title: "Settings", url: "/admin/settings", icon: Settings },
-];
 
 export default function AdminPosts() {
   const [posts, setPosts] = useState<Post[]>([...POSTS]);
@@ -33,7 +24,7 @@ export default function AdminPosts() {
   const withImages = posts.filter(p => p.imageUrl).length;
 
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
+    <DashboardLayout navItems={ADMIN_NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
       <h2 className="text-xl font-bold text-foreground mb-1">Post Management</h2>
       <p className="text-sm text-muted-foreground mb-6">Monitor and moderate all professional posts</p>
 

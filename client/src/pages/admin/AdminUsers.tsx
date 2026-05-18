@@ -6,19 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAllUsers } from "@/lib/api";
-import { LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings, Search, MoreHorizontal } from "lucide-react";
+import { ADMIN_NAV } from "@/lib/adminNav";
+import { Search, MoreHorizontal } from "lucide-react";
 import { ReputationBadge, VerificationBadge } from "@/components/StatusBadges";
 import { renderAvatar } from "@/lib/utils";
 
 const ADMIN = { name: "Admin", avatar: "A" };
-const NAV = [
-  { title: "Overview", url: "/admin", icon: LayoutDashboard },
-  { title: "Users", url: "/admin/users", icon: Users },
-  { title: "Verifications", url: "/admin/verifications", icon: BadgeCheck },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-  { title: "Spam & Abuse", url: "/admin/spam", icon: ShieldAlert },
-  { title: "Settings", url: "/admin/settings", icon: Settings },
-];
 
 export default function AdminUsers() {
   const [search, setSearch] = useState("");
@@ -53,7 +46,7 @@ export default function AdminUsers() {
   });
 
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
+    <DashboardLayout navItems={ADMIN_NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
       <h2 className="text-xl font-bold text-foreground mb-1">User Management</h2>
       <p className="text-sm text-muted-foreground mb-6">{filtered.length} users</p>
 

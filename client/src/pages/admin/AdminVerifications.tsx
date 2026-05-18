@@ -4,22 +4,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ADMIN_NAV } from "@/lib/adminNav";
 import { USERS } from "@/lib/mock-data";
 import { renderAvatar } from "@/lib/utils";
 import {
-  LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings,
-  FileText, Check, X, ShieldCheck, Shield, ShieldOff, Eye,
+  BadgeCheck, ShieldAlert, FileText, Check, X, ShieldCheck, Shield, ShieldOff, Eye,
 } from "lucide-react";
 
 const ADMIN = USERS.find(u => u.id === "u15")!;
-const NAV = [
-  { title: "Overview", url: "/admin", icon: LayoutDashboard },
-  { title: "Users", url: "/admin/users", icon: Users },
-  { title: "Verifications", url: "/admin/verifications", icon: BadgeCheck },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
-  { title: "Spam & Abuse", url: "/admin/spam", icon: ShieldAlert },
-  { title: "Settings", url: "/admin/settings", icon: Settings },
-];
 
 const pendingVerifications = USERS.filter(u => u.companyVerified === "pending");
 
@@ -45,7 +37,7 @@ export default function AdminVerifications() {
   };
 
   return (
-    <DashboardLayout navItems={NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
+    <DashboardLayout navItems={ADMIN_NAV} groupLabel="Admin" userName={ADMIN.name} userRole="Admin" userAvatar={ADMIN.avatar}>
       <h2 className="text-xl font-bold text-foreground mb-1">Company Verifications</h2>
       <p className="text-sm text-muted-foreground mb-6">{pendingVerifications.length} pending verification{pendingVerifications.length !== 1 ? "s" : ""}</p>
 
