@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ProfileImageUploader } from "@/components/ProfileImageUploader";
 import { ReputationBadge, ReputationProgress } from "@/components/StatusBadges";
 import { type User } from "@/lib/mock-data";
 import { getCurrentUser, updateCurrentUser as saveCurrentUser, getConnectionCount } from "@/lib/api";
@@ -149,15 +150,13 @@ export default function StudentProfile() {
           <CardContent className="p-6">
             <div className="flex items-start gap-5">
               {editing ? (
-                <div className="flex flex-col gap-2">
-                  {renderAvatar(editData.avatar, editData.name)}
-                  <Input
-                    placeholder="Avatar URL"
-                    value={editData.avatar}
-                    onChange={(e) => setEditData({ ...editData, avatar: e.target.value })}
-                    className="w-32 text-xs"
-                  />
-                </div>
+                <ProfileImageUploader
+                  value={editData.avatar}
+                  name={editData.name}
+                  disabled={saving}
+                  onChange={(avatar) => setEditData({ ...editData, avatar })}
+                  onError={toast.error}
+                />
               ) : (
                 renderAvatar(user.avatar, user.name)
               )}

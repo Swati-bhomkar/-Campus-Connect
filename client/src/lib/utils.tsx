@@ -54,20 +54,22 @@ export const getInitials = (name?: string) => {
     .slice(0, 2);
 };
 
+export const isUploadedAvatar = (avatar?: string | null) => {
+  const avatarValue = avatar?.trim();
+  return Boolean(
+    avatarValue &&
+      (avatarValue.startsWith("data:image/") || avatarValue.startsWith("blob:"))
+  );
+};
+
 /**
  * Render avatar component - image or initials
  */
 export const renderAvatar = (avatar: string, name: string, className?: string) => {
   const displayName = formatName(name);
   const avatarValue = avatar?.trim();
-  const isImageAvatar =
-    avatarValue &&
-    (avatarValue.startsWith("http") ||
-      avatarValue.startsWith("blob:") ||
-      avatarValue.startsWith("data:") ||
-      avatarValue.startsWith("/"));
 
-  if (isImageAvatar) {
+  if (isUploadedAvatar(avatarValue)) {
     return (
       <img
         src={avatarValue}

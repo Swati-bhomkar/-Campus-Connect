@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -305,8 +306,7 @@ export default function AlumniRegister() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label>Password</Label>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     placeholder="Min. 8 characters"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -320,8 +320,7 @@ export default function AlumniRegister() {
 
                 <div className="space-y-2">
                   <Label>Confirm Password</Label>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     placeholder="••••••••"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}

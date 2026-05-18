@@ -1,3 +1,5 @@
+import { isUploadedAvatar } from "@/lib/utils";
+
 // API Base URL configuration
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
@@ -191,10 +193,15 @@ export const updateCurrentUser = async (userData: {
   skills?: string[];
   avatar?: string;
 }) => {
+  const normalizedUserData = {
+    ...userData,
+    avatar: isUploadedAvatar(userData.avatar) ? userData.avatar : "",
+  };
+
   const response = await fetch(`${API_BASE_URL}/api/me`, {
     method: "PUT",
     headers: getAuthHeaders(),
-    body: JSON.stringify(userData),
+    body: JSON.stringify(normalizedUserData),
   });
 
   const data = await response.json();

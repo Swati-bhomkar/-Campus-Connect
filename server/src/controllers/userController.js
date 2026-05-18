@@ -32,6 +32,28 @@ const normalizeReferralSettings = (user) => {
   };
 };
 
+const PROFILE_IMAGE_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024;
+
+const getDataUrlByteSize = (dataUrl) => {
+  const base64 = String(dataUrl).split(",")[1] || "";
+  return Buffer.byteLength(base64, "base64");
+};
+
+const validateProfileImage = (avatar) => {
+  if (!avatar) return null;
+
+  if (typeof avatar !== "string" || !PROFILE_IMAGE_PATTERN.test(avatar)) {
+    return "Profile image must be a JPG, PNG, or WEBP upload";
+  }
+
+  if (getDataUrlByteSize(avatar) > MAX_PROFILE_IMAGE_BYTES) {
+    return "Profile image must be 2MB or smaller";
+  }
+
+  return null;
+};
+
 const serializeUser = (user) => {
   if (!user) return null;
 
@@ -266,6 +288,14 @@ export const updateCurrentUser = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Each skill must be a string with maximum 50 characters",
+      });
+    }
+
+    const avatarValidationError = validateProfileImage(avatar);
+    if (avatarValidationError) {
+      return res.status(400).json({
+        success: false,
+        message: avatarValidationError,
       });
     }
 

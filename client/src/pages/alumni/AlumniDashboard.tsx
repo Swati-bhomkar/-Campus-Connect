@@ -3,7 +3,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { StatsCard } from "@/components/StatsCard";
 import { ReferralRequestCard } from "@/components/ReferralRequestCard";
 import { PostCard } from "@/components/PostCard";
-import { deletePost, getConnectionCount, getFeedPosts, getMyPosts, getReceivedReferralRequests } from "@/lib/api";
+import { deletePost, getConnectionCount, getFeedPosts, getMyPosts, getReceivedReferralRequests, searchUsers } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatName } from "@/lib/utils";
 import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User, Settings, Loader2 } from "lucide-react";
@@ -38,12 +38,32 @@ type DashboardPost = Post & { _id?: string };
 type DashboardReferral = ReferralRequest & { _id?: string };
 type DashboardUser = AppUser & { _id?: string };
 
+const getUserId = (user: { id?: string; _id?: string }) => user.id || user._id || "";
+
+const getReputationRankLabel = (currentUser: DashboardUser, users: DashboardUser[]) => {
+  const currentUserId = getUserId(currentUser);
+  const alumniById = new Map<string, DashboardUser>();
+
+  [...users, currentUser].forEach(user => {
+    const id = getUserId(user);
+    if (id && user.role === "alumni") alumniById.set(id, user);
+  });
+
+  const rankedUsers = Array.from(alumniById.values()).sort(
+    (a, b) => (b.reputationScore || 0) - (a.reputationScore || 0)
+  );
+  const currentUserRank = rankedUsers.findIndex(user => getUserId(user) === currentUserId) + 1;
+
+  return currentUserRank > 0 ? `Top ${currentUserRank}` : currentUser.reputationLevel || "Rank pending";
+};
+
 export default function AlumniDashboard() {
   const { currentUser, loading: authLoading } = useAuth();
   const [connectionCount, setConnectionCount] = useState(0);
   const [receivedReferrals, setReceivedReferrals] = useState<DashboardReferral[]>([]);
   const [feedPosts, setFeedPosts] = useState<DashboardPost[]>([]);
   const [myPostsCount, setMyPostsCount] = useState(0);
+  const [reputationRankLabel, setReputationRankLabel] = useState("Rank pending");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,11 +74,12 @@ export default function AlumniDashboard() {
     const fetchDashboardData = async () => {
       setLoading(true);
 
-      const [connectionsResult, receivedReferralsResult, myPostsResult, feedPostsResult] = await Promise.all([
+      const [connectionsResult, receivedReferralsResult, myPostsResult, feedPostsResult, alumniUsersResult] = await Promise.all([
         recover<number>(getConnectionCount(), 0, "Failed to load connection count"),
         recover<DashboardReferral[]>(getReceivedReferralRequests() as Promise<DashboardReferral[]>, [], "Failed to load referral requests"),
         recover<DashboardPost[]>(getMyPosts() as Promise<DashboardPost[]>, [], "Failed to load your posts"),
         recover<DashboardPost[]>(getFeedPosts() as Promise<DashboardPost[]>, [], "Failed to load network posts"),
+        recover<DashboardUser[]>(searchUsers({ role: "alumni" }) as Promise<DashboardUser[]>, [], "Failed to load reputation rank"),
       ]);
 
       if (!active) return;
@@ -67,8 +88,9 @@ export default function AlumniDashboard() {
       setReceivedReferrals(receivedReferralsResult.value.map(normalizeId));
       setMyPostsCount(myPostsResult.value.length);
       setFeedPosts(feedPostsResult.value.map(normalizeId));
+      setReputationRankLabel(getReputationRankLabel(currentUser, alumniUsersResult.value));
 
-      [connectionsResult, receivedReferralsResult, myPostsResult, feedPostsResult].forEach(result => {
+      [connectionsResult, receivedReferralsResult, myPostsResult, feedPostsResult, alumniUsersResult].forEach(result => {
         if ("error" in result) toast.error(result.error);
       });
 
@@ -115,7 +137,7 @@ export default function AlumniDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <StatsCard title="Connections" value={loading ? "..." : connectionCount} subtitle="Professional connections" icon={<Users className="h-5 w-5" />} />
         <StatsCard title="Referral Requests" value={loading ? "..." : receivedReferrals.length} subtitle="Total received" icon={<FileText className="h-5 w-5" />} />
-        <StatsCard title="Reputation" value={currentUser.reputationScore || 0} subtitle="Top 10%" icon={<span className="text-lg">★</span>} />
+        <StatsCard title="Reputation" value={currentUser.reputationScore || 0} subtitle={loading ? "..." : reputationRankLabel} icon={<span className="text-lg">★</span>} />
         <StatsCard title="Posts" value={loading ? "..." : myPostsCount} subtitle="Published posts" icon={<Newspaper className="h-5 w-5" />} />
       </div>
 

@@ -41,10 +41,9 @@ export const calculateStudentReputation = (userData) => {
     (stats.rejectedReferrals || 0) * -4 +
     (stats.avgATSScore > 80 ? 5 : 0) +
     (stats.avgATSScore > 0 && stats.avgATSScore < 60 ? -3 : 0) +
-    (userData.profileComplete ? 2 : 0) +
+    (userData.profileComplete ? 3 : 0) +
     (stats.participationCount || 0) * 4 +
-    (stats.spamCases || 0) * -5 +
-    (stats.activityScore === 0 ? -2 : 0);
+    (stats.spamCases || 0) * -5;
 
   return clampScore(score);
 };
@@ -52,10 +51,11 @@ export const calculateStudentReputation = (userData) => {
 export const calculateAlumniReputation = (userData) => {
   const stats = userData.reputationStats || {};
   const score =
+    (userData.profileComplete ? 3 : 0) +
     (stats.acceptedReferrals || 0) * 6 +
     (stats.successfulReferrals || 0) * 10 +
     (stats.opportunityPosts || 0) * 3 +
-    (stats.activityScore > 0 ? 2 : -5) +
+    (stats.activityScore > 0 ? 2 : 0) +
     (stats.ignoredRequests > 5 ? -3 : 0) +
     (stats.spamCases || 0) * -6;
 

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { USERS } from "@/lib/mock-data";
+import { renderAvatar } from "@/lib/utils";
 import {
   LayoutDashboard, Users, BadgeCheck, BarChart3, ShieldAlert, Settings,
   FileText, Check, X, ShieldCheck, Shield, ShieldOff, Eye,
@@ -53,7 +54,7 @@ export default function AdminVerifications() {
           <Card key={u.id} className={actions[u.id] ? "opacity-60" : ""}>
             <CardContent className="p-5">
               <div className="flex items-start gap-4">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">{u.avatar}</div>
+                {renderAvatar(u.avatar, u.name, "h-11 w-11 text-sm")}
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-foreground">{u.name}</h3>
