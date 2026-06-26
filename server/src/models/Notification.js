@@ -8,7 +8,7 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ["connection_request", "connection_accepted", "referral_update", "referral_rejected", "admin_notice", "post_relevant"],
+    enum: ["connection_request", "connection_accepted", "connection_rejected", "referral_update", "referral_rejected", "admin_notice", "post_relevant", "post_flagged"],
     required: true,
   },
   title: {
@@ -22,6 +22,15 @@ const notificationSchema = new mongoose.Schema({
   read: {
     type: Boolean,
     default: false,
+  },
+  isRead: {
+    type: Boolean,
+    default: false,
+  },
+  relatedPostId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Post",
+    default: null,
   },
   linkTo: {
     type: String,
@@ -37,5 +46,20 @@ const notificationSchema = new mongoose.Schema({
     default: Date.now,
   },
 });
+
+notificationSchema.pre("save", function(next) {
+  if (this.isModified("read") && !this.isModified("isRead")) {
+    this.isRead = this.read;
+  }
+
+  if (this.isModified("isRead") && !this.isModified("read")) {
+    this.read = this.isRead;
+  }
+
+  next();
+});
+
+notificationSchema.index({ userId: 1, createdAt: -1 });
+notificationSchema.index({ userId: 1, read: 1 });
 
 export default mongoose.model("Notification", notificationSchema);

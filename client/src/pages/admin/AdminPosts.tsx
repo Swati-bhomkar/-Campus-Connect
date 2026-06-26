@@ -46,11 +46,11 @@ export default function AdminPosts() {
     }
   };
 
-  const handleFlag = async (postId: string) => {
+  const handleFlag = async (postId: string, flagged: boolean) => {
     setActionPostId(postId);
 
     try {
-      const updatedPost = await toggleAdminPostFlag(postId);
+      const updatedPost = await toggleAdminPostFlag(postId, { flagged });
       toast.info(updatedPost?.flagged ? "Post flagged." : "Post unflagged.");
       await fetchPosts();
     } catch (err) {

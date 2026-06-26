@@ -103,14 +103,18 @@ export interface Post {
   expiresAt?: string | null;
   jobLink?: string;
   imageUrl?: string;
+  status?: "draft" | "published" | "flagged" | "archived";
   flagged?: boolean;
+  flaggedBy?: string | null;
+  flaggedAt?: string | null;
+  flagReason?: string;
   metadata?: PostMetadata;
 }
 
 export interface Notification {
   id: string;
   userId: string;
-  type: "connection_request" | "referral_update" | "referral_rejected" | "admin_notice" | "post_relevant";
+  type: "connection_request" | "connection_accepted" | "referral_update" | "referral_rejected" | "admin_notice" | "post_relevant" | "post_flagged";
   title: string;
   message: string;
   read: boolean;

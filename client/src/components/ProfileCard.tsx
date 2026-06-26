@@ -1,8 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { ReputationBadge, ReputationProgress, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
 import type { User } from "@/lib/mock-data";
-import { UserPlus, Eye } from "lucide-react";
+import { UserPlus, Eye, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { cn, formatName, renderAvatar } from "@/lib/utils";
 import { useState, useEffect } from "react";
@@ -14,9 +15,18 @@ interface ProfileCardProps {
   showActions?: boolean;
   compact?: boolean;
   className?: string;
+  recommendationHint?: string;
+  aiBadgeRank?: number;
 }
 
-export function ProfileCard({ user, showActions = true, compact = false, className }: ProfileCardProps) {
+export function ProfileCard({
+  user,
+  showActions = true,
+  compact = false,
+  className,
+  recommendationHint,
+  aiBadgeRank,
+}: ProfileCardProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [connectionStatus, setConnectionStatus] = useState<"none" | "pending" | "accepted">("none");
@@ -91,6 +101,12 @@ export function ProfileCard({ user, showActions = true, compact = false, classNa
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-foreground truncate">{displayName}</span>
+              {aiBadgeRank && aiBadgeRank <= 3 && (
+                <Badge variant="secondary" className="gap-1 border-primary/20 bg-primary/10 text-primary">
+                  <Sparkles className="h-3 w-3" />
+                  AI Recommended
+                </Badge>
+              )}
               {user.role === "alumni" && <VerificationBadge status={user.companyVerified} />}
               <ReputationBadge score={user.reputationScore} level={user.reputationLevel} />
             </div>
@@ -114,6 +130,12 @@ export function ProfileCard({ user, showActions = true, compact = false, classNa
                 {user.role === "alumni" && (
                   <div className="mt-2">
                     <AvailabilityIndicator available={acceptingReferralRequests} />
+                  </div>
+                )}
+                {recommendationHint && (
+                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-xs font-medium text-primary">
+                    <Sparkles className="h-3 w-3" />
+                    {recommendationHint}
                   </div>
                 )}
               </>

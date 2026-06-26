@@ -133,7 +133,12 @@ export default function ProfileView() {
   const displayName = formatName(user.name);
   const displayCurrentUser = { ...currentUser, name: currentUserName };
   const acceptingReferralRequests = user.acceptingReferralRequests ?? user.availableForReferrals ?? true;
-  const referralLabel = user.role === "alumni" ? "Referral Requests Received" : "Referral Requests Sent";
+  const referralLabel = user.role === "alumni" ? "Referral Requests Accepted" : "Connections";
+  const referralValue = user.role === "alumni" ? user.reputationStats?.acceptedReferrals ?? 0 : user.reputationStats?.connectionsCount ?? 0;
+  const totalConnections = user.reputationStats?.connectionsCount ?? 0;
+  const statsGridClasses = user.role === "alumni"
+    ? "grid grid-cols-1 gap-4 text-center sm:grid-cols-4"
+    : "grid grid-cols-3 gap-4 text-center";
 
   return (
     <DashboardLayout navItems={NAV} groupLabel={roleLabel} userName={currentUserName} userRole={roleLabel} userAvatar={currentUser.avatar} currentUser={displayCurrentUser}>
@@ -186,16 +191,22 @@ export default function ProfileView() {
         <Card className="mb-6">
           <CardHeader><CardTitle className="text-sm text-muted-foreground">Stats</CardTitle></CardHeader>
           <CardContent className="pt-0">
-            <div className="grid grid-cols-3 gap-4 text-center">
+            <div className={statsGridClasses}>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationScore}</p>
                 <p className="text-xs text-muted-foreground">Reputation</p>
                 <p className="text-xs text-muted-foreground">{user.reputationLevel || "Beginner"}</p>
               </div>
               <div>
-                <p className="text-2xl font-bold tabular-nums text-foreground">{user.referralCount}</p>
+                <p className="text-2xl font-bold tabular-nums text-foreground">{referralValue}</p>
                 <p className="text-xs text-muted-foreground">{referralLabel}</p>
               </div>
+              {user.role === "alumni" && (
+                <div>
+                  <p className="text-2xl font-bold tabular-nums text-foreground">{totalConnections}</p>
+                  <p className="text-xs text-muted-foreground">Total Connections</p>
+                </div>
+              )}
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground capitalize">{user.currentStatus}</p>
                 <p className="text-xs text-muted-foreground">Status</p>

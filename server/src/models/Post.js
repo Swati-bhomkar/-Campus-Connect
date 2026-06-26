@@ -34,7 +34,7 @@ const postSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["draft", "published", "archived"],
+    enum: ["draft", "published", "flagged", "archived"],
     default: "published",
   },
   imageUrl: {
@@ -44,6 +44,21 @@ const postSchema = new mongoose.Schema({
   flagged: {
     type: Boolean,
     default: false,
+  },
+  flaggedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null,
+  },
+  flaggedAt: {
+    type: Date,
+    default: null,
+  },
+  flagReason: {
+    type: String,
+    default: "",
+    trim: true,
+    maxlength: 500,
   },
   expiresAt: {
     type: Date,
@@ -71,6 +86,7 @@ postSchema.index({ type: 1 });
 postSchema.index({ status: 1 });
 postSchema.index({ visibility: 1 });
 postSchema.index({ expiresAt: 1 });
+postSchema.index({ flagged: 1, status: 1 });
 postSchema.index({ createdAt: -1 });
 postSchema.index({ type: 1, status: 1, visibility: 1, createdAt: -1 });
 

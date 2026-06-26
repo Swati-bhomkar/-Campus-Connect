@@ -9,7 +9,7 @@ import { ProfileImageUploader } from "@/components/ProfileImageUploader";
 import { ReputationBadge, ReputationProgress, VerificationBadge, AvailabilityIndicator } from "@/components/StatusBadges";
 import { formatName, renderAvatar } from "@/lib/utils";
 import { User } from "@/lib/mock-data";
-import { getCurrentUser, updateCurrentUser as saveCurrentUser } from "@/lib/api";
+import { getCurrentUser, updateCurrentUser as saveCurrentUser, getConnectionCount } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User as UserIcon, Settings, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ const NAV = [
 export default function AlumniProfile() {
   const { updateCurrentUser } = useAuth();
   const [user, setUser] = useState<User | null>(null);
+  const [connectionCount, setConnectionCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [editData, setEditData] = useState({
@@ -41,8 +42,9 @@ export default function AlumniProfile() {
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const userData = await getCurrentUser();
+        const [userData, count] = await Promise.all([getCurrentUser(), getConnectionCount()]);
         setUser(userData);
+        setConnectionCount(count);
         setEditData({
           name: userData.name,
           bio: userData.bio || "",
@@ -249,7 +251,7 @@ export default function AlumniProfile() {
         <Card className="mb-6">
           <CardHeader><CardTitle className="text-sm text-muted-foreground">Stats</CardTitle></CardHeader>
           <CardContent className="pt-0">
-            <div className="grid grid-cols-3 gap-4 text-center">
+            <div className="grid grid-cols-1 gap-4 text-center sm:grid-cols-4">
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationScore}</p>
                 <p className="text-xs text-muted-foreground">Reputation</p>
@@ -262,6 +264,10 @@ export default function AlumniProfile() {
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationStats?.acceptedReferrals ?? 0}</p>
                 <p className="text-xs text-muted-foreground">Referral Requests Accepted</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold tabular-nums text-foreground">{connectionCount ?? 0}</p>
+                <p className="text-xs text-muted-foreground">Total Connections</p>
               </div>
             </div>
           </CardContent>

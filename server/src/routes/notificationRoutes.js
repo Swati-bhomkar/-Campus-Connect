@@ -9,11 +9,37 @@ router.get("/", authenticateToken, async (req, res) => {
   try {
     const notifications = await Notification.find({ userId: req.user._id })
       .sort({ createdAt: -1 })
-      .populate("userId", "name");
+      .populate("userId", "name")
+      .populate("connectionId", "status fromUserId toUserId purpose")
+      .lean();
+
+    const normalizedNotifications = notifications.map((notification) => {
+      const connection = notification.connectionId;
+      const connectionId = connection?._id?.toString?.() || connection?.toString?.() || null;
+      const connectionStatus = connection?.status || null;
+      const isHandledConnectionRequest =
+        notification.type === "connection_request" &&
+        (connectionStatus === "accepted" || connectionStatus === "rejected");
+
+      return {
+        ...notification,
+        id: notification._id.toString(),
+        title: isHandledConnectionRequest
+          ? `Connection ${connectionStatus === "accepted" ? "Accepted" : "Rejected"}`
+          : notification.title,
+        message: isHandledConnectionRequest
+          ? `You ${connectionStatus === "accepted" ? "accepted" : "rejected"} this connection request`
+          : notification.message,
+        read: Boolean(notification.read),
+        isRead: Boolean(notification.isRead ?? notification.read),
+        connectionId,
+        connectionStatus,
+      };
+    });
 
     res.json({
       success: true,
-      notifications,
+      notifications: normalizedNotifications,
     });
   } catch (error) {
     console.error("Get notifications error:", error);
@@ -29,7 +55,7 @@ router.put("/read-all", authenticateToken, async (req, res) => {
   try {
     await Notification.updateMany(
       { userId: req.user._id, read: false },
-      { read: true }
+      { read: true, isRead: true }
     );
 
     res.json({

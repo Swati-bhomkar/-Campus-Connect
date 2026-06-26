@@ -1,13 +1,17 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { ProfileCard } from "@/components/ProfileCard";
+import { AiRecommendationTooltip } from "@/components/AiRecommendationTooltip";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { searchUsers } from "@/lib/api";
 import { formatName } from "@/lib/utils";
-import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User as UserIcon, Settings } from "lucide-react";
+import { getTopRecommendedUsers } from "@/utils/recommendationEngine";
+import type { User } from "@/lib/mock-data";
+import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User as UserIcon, Settings, Sparkles } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 const STUDENT_NAV = [
@@ -37,12 +41,13 @@ export default function StudentDiscovery() {
   const NAV = isAlumni ? ALUMNI_NAV : STUDENT_NAV;
   const roleLabel = isAlumni ? "Alumni" : "Student";
 
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [domains, setDomains] = useState([]);
-  const [companies, setCompanies] = useState([]);
-  const [years, setYears] = useState([]);
+  const [error, setError] = useState<string | null>(null);
+  const [domains, setDomains] = useState<string[]>([]);
+  const [companies, setCompanies] = useState<string[]>([]);
+  const [years, setYears] = useState<number[]>([]);
+  const [aiRecommendationMode, setAiRecommendationMode] = useState(false);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -52,7 +57,6 @@ export default function StudentDiscovery() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
 
-  // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
@@ -72,23 +76,33 @@ export default function StudentDiscovery() {
         passOutYear: year,
         availableOnly: onlyAvailable,
       });
+
       setUsers(fetchedUsers);
-      
-      // Update filter options from fetched data
-      setDomains([...new Set(fetchedUsers.map(u => u.domain))]);
-      setCompanies([...new Set(fetchedUsers.filter(u => u.company).map(u => u.company))]);
-      setYears([...new Set(fetchedUsers.map(u => u.passOutYear))].sort());
+      setDomains([...new Set(fetchedUsers.map((u: User) => u.domain).filter(Boolean))] as string[]);
+      setCompanies([...new Set(fetchedUsers.filter((u: User) => u.company).map((u: User) => u.company as string))] as string[]);
+      setYears(([...new Set(fetchedUsers.map((u: User) => u.passOutYear).filter(Boolean))] as number[]).sort());
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Failed to fetch users");
     } finally {
       setLoading(false);
     }
   }, [debouncedSearch, domain, company, year, roleFilter, onlyAvailable]);
 
-  // Fetch users when filters change
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  const recommendedUsers = useMemo(
+    () => (currentUser ? getTopRecommendedUsers(currentUser as User, users, 5) : []),
+    [currentUser, users],
+  );
+  const recommendedUserIds = useMemo(
+    () => new Set(recommendedUsers.map(({ user }) => user.id)),
+    [recommendedUsers],
+  );
+  const remainingUsers = aiRecommendationMode
+    ? users.filter((user) => !recommendedUserIds.has(user.id))
+    : users;
 
   if (authLoading || !currentUser) {
     return null;
@@ -98,19 +112,33 @@ export default function StudentDiscovery() {
   const displayCurrentUser = currentUser ? { ...currentUser, name: currentUserName } : undefined;
 
   return (
-    <DashboardLayout 
-      navItems={NAV} 
-      groupLabel={roleLabel} 
-      userName={currentUserName} 
-      userRole={roleLabel} 
-      userAvatar={currentUser?.avatar || ""} 
+    <DashboardLayout
+      navItems={NAV}
+      groupLabel={roleLabel}
+      userName={currentUserName}
+      userRole={roleLabel}
+      userAvatar={currentUser?.avatar || ""}
       currentUser={displayCurrentUser}
     >
-      <h2 className="text-xl font-bold text-foreground mb-1">Discover People</h2>
-      <p className="text-sm text-muted-foreground mb-6">Find alumni and peers from your college</p>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-foreground mb-1">Discover People</h2>
+          <p className="text-sm text-muted-foreground">Find alumni and peers from your college</p>
+        </div>
+        <AiRecommendationTooltip>
+          <Button
+            type="button"
+            variant={aiRecommendationMode ? "default" : "outline"}
+            className="w-fit gap-2"
+            onClick={() => setAiRecommendationMode(true)}
+          >
+            <Sparkles className="h-4 w-4" />
+            Smart Recommend
+          </Button>
+        </AiRecommendationTooltip>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        {/* Filters */}
         <div className="space-y-5 rounded-lg border bg-card p-5">
           <div className="space-y-2">
             <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Search</Label>
@@ -163,7 +191,6 @@ export default function StudentDiscovery() {
           </div>
         </div>
 
-        {/* Results */}
         <div>
           {loading ? (
             <div className="rounded-lg border bg-card p-8 text-center">
@@ -175,16 +202,46 @@ export default function StudentDiscovery() {
             </div>
           ) : (
             <>
-              <p className="text-sm text-muted-foreground mb-4">{users.length} result{users.length !== 1 ? "s" : ""} — sorted by reputation</p>
+              {aiRecommendationMode && recommendedUsers.length > 0 && (
+                <section className="mb-8 rounded-lg border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card p-4 shadow-sm animate-in fade-in-50 slide-in-from-top-2 duration-300">
+                  <div className="mb-4">
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                      <Sparkles className="h-4 w-4 text-primary" />
+                      AI Recommended For You
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Top matches based on skills, activity, domain, and reputation.
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {recommendedUsers.map(({ user, hint }, index) => (
+                      <ProfileCard
+                        key={user.id}
+                        user={user}
+                        recommendationHint={hint}
+                        aiBadgeRank={index + 1}
+                        className="border-primary/20 shadow-sm"
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <div className="mb-4">
+                <h3 className="text-base font-semibold text-foreground">All People</h3>
+                <p className="text-sm text-muted-foreground">
+                  {remainingUsers.length} result{remainingUsers.length !== 1 ? "s" : ""} - sorted by reputation
+                </p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                {users.map(u => (
-                  <ProfileCard 
-                    key={u.id} 
-                    user={u} 
+                {remainingUsers.map(u => (
+                  <ProfileCard
+                    key={u.id}
+                    user={u}
                   />
                 ))}
               </div>
-              {users.length === 0 && (
+              {remainingUsers.length === 0 && (
                 <div className="rounded-lg border bg-card p-8 text-center">
                   <p className="text-sm text-muted-foreground">No users match your filters. Try adjusting your search.</p>
                 </div>

@@ -7,6 +7,7 @@ import {
   getSkillGapAnalytics,
   getTopAlumni,
 } from "../controllers/adminController.js";
+import { updateAdminPostFlag } from "../controllers/postController.js";
 import { getAdminSettings, updateAdminSettings } from "../controllers/settingsController.js";
 import { authenticateToken, requireAdmin } from "../middleware/auth.js";
 
@@ -17,6 +18,9 @@ router.use(requireAdmin);
 
 // GET /api/admin/dashboard - Dashboard overview stats, chart data, and leaderboard
 router.get("/dashboard", getAdminDashboard);
+
+// PATCH /api/admin/posts/:postId/flag - Flag a post and notify its owner
+router.patch("/posts/:postId/flag", updateAdminPostFlag);
 
 // GET/PUT /api/admin/settings - Platform settings
 router.get("/settings", getAdminSettings);

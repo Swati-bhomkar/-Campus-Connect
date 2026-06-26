@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import type { User } from "@/lib/mock-data";
 import { useAuth } from "@/context/AuthContext";
+import { ADMIN_NAV } from "@/lib/adminNav";
 
 interface Notification {
   id: string;
@@ -17,8 +18,11 @@ interface Notification {
   title: string;
   message: string;
   read: boolean;
+  isRead?: boolean;
   createdAt: string;
+  relatedPostId?: string;
   connectionId?: string;
+  connectionStatus?: "pending" | "accepted" | "rejected" | null;
   linkTo?: string | null;
 }
 
@@ -46,10 +50,12 @@ const ALUMNI_NAV = [
 const typeConfig: Record<string, { cls: string }> = {
   connection_request: { cls: "bg-blue-50 text-blue-700 border-blue-200" },
   connection_accepted: { cls: "bg-green-50 text-green-700 border-green-200" },
+  connection_rejected: { cls: "bg-red-50 text-red-700 border-red-200" },
   referral_update: { cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   referral_rejected: { cls: "bg-red-50 text-red-700 border-red-200" },
   admin_notice: { cls: "bg-amber-50 text-amber-700 border-amber-200" },
   post_relevant: { cls: "bg-purple-50 text-purple-700 border-purple-200" },
+  post_flagged: { cls: "bg-red-50 text-red-700 border-red-200" },
 };
 
 export default function Notifications() {
@@ -133,19 +139,19 @@ export default function Notifications() {
   };
 
   const handleAcceptConnection = async (notification: Notification) => {
-    if (!notification.connectionId) return;
+    if (!notification.connectionId || notification.connectionStatus !== "pending") return;
 
     setProcessingActions(prev => new Set(prev).add(notification.id));
 
     try {
-      await acceptConnection(notification.connectionId);
+      const result = await acceptConnection(notification.connectionId);
+      const nextStatus = result.connection?.status || "accepted";
       toast({
         title: "Connection Accepted",
-        description: "You are now connected!",
+        description: result.alreadyHandled ? result.message : "You are now connected!",
       });
-      // Update notification to remove action buttons (simulate by changing type or adding flag)
       setNotifications(prev => prev.map(n =>
-        n.id === notification.id ? { ...n, type: "connection_accepted", title: "Connection Accepted", message: "You accepted this connection request" } : n
+        n.id === notification.id ? { ...n, connectionStatus: nextStatus, title: "Connection Accepted", message: "You accepted this connection request" } : n
       ));
     } catch (error) {
       toast({
@@ -163,18 +169,20 @@ export default function Notifications() {
   };
 
   const handleRejectConnection = async (notification: Notification) => {
-    if (!notification.connectionId) return;
+    if (!notification.connectionId || notification.connectionStatus !== "pending") return;
 
     setProcessingActions(prev => new Set(prev).add(notification.id));
 
     try {
-      await rejectConnection(notification.connectionId);
+      const result = await rejectConnection(notification.connectionId);
+      const nextStatus = result.connection?.status || "rejected";
       toast({
         title: "Connection Rejected",
-        description: "Connection request rejected",
+        description: result.alreadyHandled ? result.message : "Connection request rejected",
       });
-      // Remove the notification from UI
-      setNotifications(prev => prev.filter(n => n.id !== notification.id));
+      setNotifications(prev => prev.map(n =>
+        n.id === notification.id ? { ...n, connectionStatus: nextStatus, title: "Connection Rejected", message: "You rejected this connection request" } : n
+      ));
     } catch (error) {
       toast({
         title: "Error",
@@ -198,12 +206,14 @@ export default function Notifications() {
     );
   }
 
+  const isAdmin = currentUser.role === "admin";
+
   return (
     <DashboardLayout
-      navItems={currentUser.role === "alumni" ? ALUMNI_NAV : STUDENT_NAV}
-      groupLabel={currentUser.role === "alumni" ? "Alumni" : "Student"}
+      navItems={isAdmin ? ADMIN_NAV : currentUser.role === "alumni" ? ALUMNI_NAV : STUDENT_NAV}
+      groupLabel={isAdmin ? "Admin" : currentUser.role === "alumni" ? "Alumni" : "Student"}
       userName={formatName(currentUser.name)}
-      userRole={currentUser.role === "alumni" ? "Alumni" : "Student"}
+      userRole={isAdmin ? "Admin" : currentUser.role === "alumni" ? "Alumni" : "Student"}
       userAvatar={currentUser.avatar}
       currentUser={currentUser}
     >
@@ -224,7 +234,7 @@ export default function Notifications() {
               </div>
               <p className="text-sm text-muted-foreground mt-0.5">{n.message}</p>
               <p className="text-xs text-muted-foreground mt-1">{new Date(n.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
-              {n.type === "connection_request" && n.connectionId && (
+              {n.type === "connection_request" && n.connectionId && n.connectionStatus === "pending" && (
                 <div className="flex gap-2 mt-3">
                   <Button
                     size="sm"
@@ -259,6 +269,32 @@ export default function Notifications() {
                     onClick={() => navigate(n.linkTo || "/alumni/requests")}
                   >
                     View Request
+                  </Button>
+                </div>
+              )}
+              {n.type === "connection_request" && n.connectionId && n.connectionStatus && n.connectionStatus !== "pending" && (
+                <div className="flex gap-2 mt-3">
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-xs capitalize",
+                      n.connectionStatus === "accepted"
+                        ? "bg-green-50 text-green-700 border-green-200"
+                        : "bg-red-50 text-red-700 border-red-200"
+                    )}
+                  >
+                    {n.connectionStatus === "accepted" ? "Accepted" : "Rejected"}
+                  </Badge>
+                </div>
+              )}
+              {n.type === "post_flagged" && (
+                <div className="flex gap-2 mt-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate(currentUser.role === "alumni" ? "/alumni/posts" : "/student/posts")}
+                  >
+                    View My Posts
                   </Button>
                 </div>
               )}

@@ -7,6 +7,17 @@ import { updateUserReputation } from "../utils/reputationEngine.js";
 
 const router = express.Router();
 
+const handledConnectionResponse = (res, connection) => {
+  const statusLabel = connection.status === "accepted" ? "accepted" : "rejected";
+
+  return res.json({
+    success: true,
+    alreadyHandled: true,
+    message: `Connection request already ${statusLabel}`,
+    connection,
+  });
+};
+
 // POST /api/connections
 router.post("/", authenticateToken, async (req, res) => {
   try {
@@ -35,6 +46,53 @@ router.post("/", authenticateToken, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Cannot connect to yourself",
+      });
+    }
+
+    const existingAnyDirectionConnection = await Connection.findOne({
+      $or: [
+        { fromUserId, toUserId },
+        { fromUserId: toUserId, toUserId: fromUserId }
+      ]
+    });
+
+    if (existingAnyDirectionConnection?.status === "pending" || existingAnyDirectionConnection?.status === "accepted") {
+      return res.status(400).json({
+        success: false,
+        message: "Connection already exists",
+      });
+    }
+
+    if (
+      existingAnyDirectionConnection?.status === "rejected" &&
+      existingAnyDirectionConnection.fromUserId.toString() === fromUserId.toString() &&
+      existingAnyDirectionConnection.toUserId.toString() === toUserId.toString()
+    ) {
+      existingAnyDirectionConnection.status = "pending";
+      existingAnyDirectionConnection.purpose = purpose;
+      await existingAnyDirectionConnection.save();
+
+      const fromUser = await User.findById(fromUserId);
+      await Notification.findOneAndUpdate(
+        {
+          userId: toUserId,
+          connectionId: existingAnyDirectionConnection._id,
+          type: "connection_request",
+        },
+        {
+          title: "New Connection Request",
+          message: `${fromUser.name} wants to connect with you`,
+          linkTo: `/profile/${fromUserId}`,
+          read: false,
+          isRead: false,
+        },
+        { upsert: true, new: true }
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: "Connection request sent",
+        connection: existingAnyDirectionConnection,
       });
     }
 
@@ -276,10 +334,7 @@ router.put("/:id/accept", authenticateToken, async (req, res) => {
 
     // Check if status is pending
     if (connection.status !== "pending") {
-      return res.status(400).json({
-        success: false,
-        message: "Connection is not pending",
-      });
+      return handledConnectionResponse(res, connection);
     }
 
     // Update connection status
@@ -287,6 +342,18 @@ router.put("/:id/accept", authenticateToken, async (req, res) => {
     await connection.save();
     await updateUserReputation(connection.fromUserId);
     await updateUserReputation(connection.toUserId);
+
+    await Notification.updateMany(
+      {
+        userId: currentUserId,
+        connectionId: connection._id,
+        type: "connection_request",
+      },
+      {
+        title: "Connection Accepted",
+        message: "You accepted this connection request",
+      }
+    );
 
     // Create notification for sender
     const recipientUser = await User.findById(currentUserId);
@@ -340,17 +407,35 @@ router.put("/:id/reject", authenticateToken, async (req, res) => {
 
     // Check if status is pending
     if (connection.status !== "pending") {
-      return res.status(400).json({
-        success: false,
-        message: "Connection is not pending",
-      });
+      return handledConnectionResponse(res, connection);
     }
 
     // Update connection status
     connection.status = "rejected";
     await connection.save();
 
-    // No notification for rejection
+    await Notification.updateMany(
+      {
+        userId: currentUserId,
+        connectionId: connection._id,
+        type: "connection_request",
+      },
+      {
+        title: "Connection Rejected",
+        message: "You rejected this connection request",
+      }
+    );
+
+    const recipientUser = await User.findById(currentUserId);
+    const rejectedNotification = new Notification({
+      userId: connection.fromUserId,
+      type: "connection_rejected",
+      title: "Connection Rejected",
+      message: `${recipientUser.name} rejected your connection request`,
+      linkTo: `/profile/${currentUserId}`,
+    });
+
+    await rejectedNotification.save();
 
     res.json({
       success: true,

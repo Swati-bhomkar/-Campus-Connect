@@ -2,7 +2,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle,AlertDialogTrigger,} from "@/components/ui/alert-dialog";
-import { Briefcase, Trophy, Award, Megaphone, ExternalLink, GraduationCap, ImageIcon, Trash2, MapPin, Clock, Monitor, Calendar, Tag, Send, Users } from "lucide-react";
+import { Briefcase, Trophy, Award, Megaphone, ExternalLink, GraduationCap, Trash2, MapPin, Clock, Monitor, Calendar, Tag, Send, Users, AlertTriangle, Flag } from "lucide-react";
 import { cn, normalizeExternalUrl, renderAvatar } from "@/lib/utils";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -73,7 +73,11 @@ interface Post {
   batch?: number;
   jobLink?: string;
   imageUrl?: string;
+  status?: "draft" | "published" | "flagged" | "archived";
   flagged?: boolean;
+  flaggedBy?: string | null;
+  flaggedAt?: string | null;
+  flagReason?: string;
 
   metadata?: PostMetadata;
 }
@@ -82,7 +86,7 @@ interface PostCardProps {
   post: Post;
   className?: string;
   onDelete?: (postId: string) => void;
-  onFlag?: (postId: string) => void;
+  onFlag?: (postId: string, flagged: boolean) => void;
   showAdminActions?: boolean;
   currentUserId?: string;
 }
@@ -114,6 +118,7 @@ const author = {
   const [imgError, setImgError] = useState(false);
   const isOwner = Boolean(currentUserId && getEntityId(post.authorId) === currentUserId);
   const showDeleteAction = Boolean(onDelete && !showAdminActions && isOwner);
+  const showOwnerFlagWarning = Boolean(post.flagged && isOwner && !showAdminActions);
   const acceptingReferralRequests = post.authorAcceptingReferralRequests ?? true;
   const canSendReferralRequest = post.authorCanSendReferralRequest ?? acceptingReferralRequests;
 
@@ -131,7 +136,12 @@ const author = {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {post.flagged && <Badge variant="destructive" className="text-xs">Flagged</Badge>}
+            {post.flagged && (
+              <Badge variant="destructive" className="shrink-0 gap-1 text-xs">
+                <Flag className="h-3 w-3" />
+                {showAdminActions ? "Flagged" : "Flagged by Admin"}
+              </Badge>
+            )}
             <Badge variant="outline" className={cn("shrink-0 gap-1 text-xs", config.cls)}>
               <Icon className="h-3 w-3" />
               {config.label}
@@ -183,6 +193,22 @@ const author = {
         </div>
 
         <h3 className="mt-3 font-semibold text-foreground leading-snug">{post.title}</h3>
+        {showOwnerFlagWarning && (
+          <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="font-medium">Flagged by Admin</p>
+                <p className="mt-0.5 text-xs leading-relaxed">
+                  This post is temporarily hidden from your connections for violating community guidelines.
+                </p>
+                {post.flagReason && (
+                  <p className="mt-1 text-xs leading-relaxed">Reason: {post.flagReason}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
         <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">{post.description}</p>
 
         {post.imageUrl && !imgError && (
@@ -395,7 +421,7 @@ const author = {
         {showAdminActions && (
           <div className="mt-3 flex gap-2 border-t pt-3">
             <button
-              onClick={() => onFlag?.(post.id)}
+              onClick={() => onFlag?.(post.id, !post.flagged)}
               className="text-xs px-3 py-1.5 rounded-md border border-input bg-background hover:bg-accent text-foreground"
             >
               {post.flagged ? "Unflag" : "Flag Post"}

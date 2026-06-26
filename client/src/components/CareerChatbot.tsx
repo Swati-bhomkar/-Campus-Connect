@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Bot, X, Send, FileText, BriefcaseBusiness, Lightbulb, HelpCircle, Upload, Loader2 } from "lucide-react";
+import { Bot, X, Send, FileText, BriefcaseBusiness, Lightbulb, HelpCircle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { sendChatMessage } from "@/lib/api";
 import type { User } from "@/lib/mock-data";
@@ -106,7 +106,7 @@ const sendMessage = async (text: string) => {
       id: `a-${Date.now()}`,
       role: "assistant",
       content:
-        "I'm your **Career Assistant** — I can only help with resume improvement, interview prep, skill suggestions, and platform guidance. Please select one of the quick actions or ask a career-related question.",
+        "I'm your **Career Assistant** - I can only help with resume improvement, interview prep, skill suggestions, and platform guidance. Please select one of the quick actions or ask a career-related question.",
       timestamp: new Date(),
     };
 
@@ -205,12 +205,32 @@ const sendMessage = async (text: string) => {
       });
   };
 
+  const renderInlineContent = (text: string) => {
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+
+    return parts.map((part, i) => {
+      if (part.startsWith("**") && part.endsWith("**")) {
+        return <strong key={i}>{part.slice(2, -2)}</strong>;
+      }
+
+      return part;
+    });
+  };
+
   const renderContent = (content: string) => {
     return content.split("\n").map((line, i) => {
       if (line.startsWith("## ")) {
-        return <h3 key={i} className="text-sm font-semibold mt-2">{line.replace("## ", "")}</h3>;
+        return (
+          <h3 key={i} className="text-sm font-semibold mt-2">
+            {renderInlineContent(line.replace("## ", ""))}
+          </h3>
+        );
       }
-      return <p key={i} className="text-xs leading-relaxed">{line}</p>;
+      return (
+        <p key={i} className="text-xs leading-relaxed">
+          {renderInlineContent(line)}
+        </p>
+      );
     });
   };
 
@@ -288,18 +308,6 @@ const sendMessage = async (text: string) => {
       </ScrollArea>
 
       <div className="flex items-center gap-2 px-3 py-2 border-t">
-        <label className="cursor-pointer">
-          <input
-            type="file"
-            className="hidden"
-            accept=".pdf,.doc,.docx"
-            onChange={handleResumeUpload}
-            disabled={isTyping}
-          />
-          <div className="h-9 w-9 rounded-md flex items-center justify-center hover:bg-accent transition-colors text-muted-foreground">
-            <Upload className="h-4 w-4" />
-          </div>
-        </label>
         <Input
           value={input}
           onChange={e => setInput(e.target.value)}

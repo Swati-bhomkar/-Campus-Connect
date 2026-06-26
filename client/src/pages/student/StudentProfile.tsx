@@ -250,7 +250,7 @@ export default function StudentProfile() {
         <Card className="mb-6">
           <CardHeader><CardTitle className="text-sm text-muted-foreground">Stats</CardTitle></CardHeader>
           <CardContent className="pt-0">
-            <div className="grid grid-cols-3 gap-4 text-center">
+            <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationScore}</p>
                 <p className="text-xs text-muted-foreground">Reputation</p>
@@ -259,6 +259,10 @@ export default function StudentProfile() {
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{user.referralCount}</p>
                 <p className="text-xs text-muted-foreground">Referral Requests Sent</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold tabular-nums text-foreground">{user.reputationStats?.acceptedReferrals ?? 0}</p>
+                <p className="text-xs text-muted-foreground">Referrals Accepted</p>
               </div>
               <div>
                 <p className="text-2xl font-bold tabular-nums text-foreground">{connectionCount}</p>

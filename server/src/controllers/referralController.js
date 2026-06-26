@@ -453,6 +453,7 @@ export const createReferralRequest = async (req, res) => {
     const post = await Post.findOne({
       _id: referralPostId,
       status: "published",
+      flagged: { $ne: true },
       ...activePostFilter(),
     });
     if (!post) {

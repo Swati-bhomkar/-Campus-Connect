@@ -66,6 +66,30 @@ const normalizeUser = (user: any) => {
   };
 };
 
+const normalizeNotification = (notification: any) => {
+  const connection = notification.connectionId;
+
+  return {
+    ...notification,
+    id: notification.id || notification._id,
+    read: Boolean(notification.read ?? notification.isRead),
+    isRead: Boolean(notification.isRead ?? notification.read),
+    relatedPostId:
+      notification.relatedPostId?.id ||
+      notification.relatedPostId?._id ||
+      notification.relatedPostId,
+    connectionId:
+      connection?.id ||
+      connection?._id ||
+      connection ||
+      null,
+    connectionStatus:
+      notification.connectionStatus ||
+      connection?.status ||
+      null,
+  };
+};
+
 const readFileAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -556,7 +580,7 @@ export const getNotifications = async () => {
     );
   }
 
-  return data.notifications;
+  return data.notifications.map(normalizeNotification);
 };
 
 /**
@@ -711,12 +735,16 @@ export const deleteAdminPost = async (id: string) => {
 };
 
 /**
- * Toggle a post's flagged status as admin
+ * Set a post's flagged status as admin
  */
-export const toggleAdminPostFlag = async (id: string) => {
-  const response = await fetch(`${API_BASE_URL}/api/posts/admin/${id}/flag`, {
+export const toggleAdminPostFlag = async (
+  id: string,
+  options: { flagged?: boolean; flagReason?: string } = {}
+) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/posts/${id}/flag`, {
     method: "PATCH",
     headers: getAuthHeaders(),
+    body: JSON.stringify(options),
   });
 
   const data = await response.json();

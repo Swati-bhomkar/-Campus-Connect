@@ -1,8 +1,12 @@
 import Post from "../models/Post.js";
 import Connection from "../models/Connection.js";
 import ReferralRequest from "../models/ReferralRequest.js";
+import Notification from "../models/Notification.js";
 import mongoose from "mongoose";
 import { updateUserReputation } from "../utils/reputationEngine.js";
+
+const POST_FLAGGED_NOTIFICATION_MESSAGE =
+  "Your post has been flagged by the admin for violating community guidelines. This post is temporarily hidden from your connections.";
 
 const activePostFilter = () => ({
   $or: [
@@ -94,6 +98,11 @@ const getReferralSettings = (author) => ({
   maxResumesPerDay: Math.min(50, Math.max(1, Number(author?.maxResumesPerDay) || 3)),
 });
 
+const visiblePostFilter = () => ({
+  status: "published",
+  flagged: { $ne: true },
+});
+
 const currentMonthBounds = () => {
   const now = new Date();
   return {
@@ -126,7 +135,11 @@ const transformPost = (post, author = post.authorId, availability = {}) => {
   createdAt: post.createdAt.toISOString(),
   expiresAt: post.expiresAt ? post.expiresAt.toISOString() : null,
   imageUrl: post.imageUrl,
+  status: post.status,
   flagged: post.flagged,
+  flaggedBy: post.flaggedBy?.toString?.() || null,
+  flaggedAt: post.flaggedAt ? post.flaggedAt.toISOString() : null,
+  flagReason: post.flagReason || "",
   metadata: post.metadata,
   authorName: author?.name || "",
   authorAvatar: author?.avatar || "",
@@ -141,6 +154,19 @@ const transformPost = (post, author = post.authorId, availability = {}) => {
   authorMaxReferralsPerMonth: settings.maxReferralsPerMonth,
   authorMaxResumesPerDay: settings.maxResumesPerDay,
   };
+};
+
+const emitNotificationToUser = (req, userId, notification) => {
+  const io = req.app?.get?.("io");
+  if (!io) return;
+
+  const payload = notification.toObject ? notification.toObject() : notification;
+  const normalizedPayload = {
+    ...payload,
+    id: payload._id?.toString?.() || payload.id,
+  };
+
+  io.to(userId.toString()).emit("notification", normalizedPayload);
 };
 
 const adminAuthorFields = "name avatar company domain passOutYear skills acceptingReferralRequests availableForReferrals maxReferralsPerMonth maxResumesPerDay";
@@ -266,7 +292,7 @@ export const getMyPosts = async (req, res) => {
   try {
     const posts = await Post.find({
       authorId: req.user._id,
-      status: "published",
+      status: { $in: ["published", "flagged"] },
       ...activePostFilter(),
     })
       .sort({ createdAt: -1 })
@@ -319,7 +345,7 @@ export const getFeedPosts = async (req, res) => {
     // Get posts from current user and connected users
     const posts = await Post.find({
       authorId: { $in: authorIds },
-      status: "published",
+      ...visiblePostFilter(),
       ...activePostFilter(),
     })
       .sort({ createdAt: -1 })
@@ -378,12 +404,13 @@ export const getAdminPosts = async (req, res) => {
 };
 
 /**
- * Toggle or set flagged status for a post as admin
+ * Flag or unflag a post as admin
+ * PATCH /api/admin/posts/:postId/flag
  * PATCH /api/posts/admin/:id/flag
  */
 export const updateAdminPostFlag = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.postId || req.params.id;
 
     if (!id.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({
@@ -400,9 +427,40 @@ export const updateAdminPostFlag = async (req, res) => {
       });
     }
 
-    post.flagged = typeof req.body.flagged === "boolean" ? req.body.flagged : !post.flagged;
+    const shouldFlag = typeof req.body.flagged === "boolean" ? req.body.flagged : true;
+    const wasFlagged = Boolean(post.flagged);
+    const flagReason = typeof req.body.flagReason === "string" ? req.body.flagReason.trim() : "";
+
+    if (flagReason.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: "Flag reason must be 500 characters or less",
+      });
+    }
+
+    post.flagged = shouldFlag;
+    post.status = shouldFlag ? "flagged" : "published";
+    post.flaggedBy = shouldFlag ? req.user._id : null;
+    post.flaggedAt = shouldFlag ? new Date() : null;
+    post.flagReason = shouldFlag ? flagReason : "";
     await post.save();
     await updateUserReputation(post.authorId);
+
+    let notification = null;
+    if (shouldFlag && !wasFlagged) {
+      notification = await Notification.create({
+        userId: post.authorId,
+        type: "post_flagged",
+        title: "Post Flagged",
+        message: POST_FLAGGED_NOTIFICATION_MESSAGE,
+        relatedPostId: post._id,
+        linkTo: "/notifications",
+        read: false,
+        isRead: false,
+      });
+
+      emitNotificationToUser(req, post.authorId, notification);
+    }
 
     const populatedPost = await Post.findById(id)
       .populate("authorId", adminAuthorFields)
@@ -413,6 +471,7 @@ export const updateAdminPostFlag = async (req, res) => {
       success: true,
       message: post.flagged ? "Post flagged successfully" : "Post unflagged successfully",
       post: transformedPost,
+      notification,
     });
   } catch (error) {
     console.error("Admin flag post error:", error);
@@ -476,7 +535,7 @@ export const getPostById = async (req, res) => {
 
     const post = await Post.findOne({
       ...query,
-      status: "published",
+      status: { $in: ["published", "flagged"] },
       ...activePostFilter(),
     })
       .populate("authorId", adminAuthorFields)
@@ -492,8 +551,16 @@ export const getPostById = async (req, res) => {
     // Check if user can view this post (own post or connected user)
     const currentUserId = req.user._id;
     const isOwnPost = post.authorId._id.toString() === currentUserId.toString();
+    const isAdmin = req.user.role === "admin";
 
-    if (!isOwnPost) {
+    if (post.flagged && !isOwnPost && !isAdmin) {
+      return res.status(404).json({
+        success: false,
+        message: "Post not found",
+      });
+    }
+
+    if (!isOwnPost && !isAdmin) {
       // Check if connected
       const connection = await Connection.findOne({
         $or: [
