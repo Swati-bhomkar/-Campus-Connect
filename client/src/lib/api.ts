@@ -3,6 +3,18 @@ import { isUploadedAvatar } from "@/lib/utils";
 // API Base URL configuration
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
+export class ApiError extends Error {
+  code?: string;
+  status?: number;
+
+  constructor(message: string, options: { code?: string; status?: number } = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.code = options.code;
+    this.status = options.status;
+  }
+}
+
 /**
  * Get authorization headers with JWT token
  */
@@ -833,7 +845,10 @@ export const uploadReferralResume = async (file: File) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || "Failed to upload resume");
+    throw new ApiError(data.message || "Failed to upload resume", {
+      code: data.error,
+      status: response.status,
+    });
   }
 
   return data.resumeUrl;
@@ -861,10 +876,14 @@ export const createReferralRequest = async (requestData: {
       ?.map((error: any) => error.msg)
       .join(", ");
 
-    throw new Error(
+    throw new ApiError(
       validationMessage ||
         data.message ||
-        "Failed to create referral request"
+        "Failed to create referral request",
+      {
+        code: data.error,
+        status: response.status,
+      }
     );
   }
 
@@ -961,9 +980,10 @@ export const analyzeReferralAts = async (
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.message || "Failed to run ATS analysis"
-    );
+    throw new ApiError(data.message || "Failed to run ATS analysis", {
+      code: data.error,
+      status: response.status,
+    });
   }
 
   return {
@@ -1010,3 +1030,5 @@ export const sendChatMessage = async (
     reply: string;
   };
 };
+
+

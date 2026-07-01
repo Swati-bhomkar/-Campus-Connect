@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -9,7 +10,7 @@ import { LayoutDashboard, Search, Users, FileText, Newspaper, PlusCircle, User, 
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
-import { getPostById, createReferralRequest, uploadReferralResume } from "@/lib/api";
+import { ApiError, getPostById, createReferralRequest, uploadReferralResume } from "@/lib/api";
 import { renderAvatar } from "@/lib/utils";
 
 const STUDENT_NAV = [
@@ -148,7 +149,13 @@ export default function CreateReferralRequest() {
       toast.success("Referral request submitted successfully!");
       navigate(referralsPath);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to submit referral request");
+      toast.error(
+        error instanceof ApiError && error.code === "identity_mismatch"
+          ? "This resume appears to belong to another person. Please upload your own resume before requesting a referral."
+          : error instanceof Error
+            ? error.message
+            : "Failed to submit referral request"
+      );
     } finally {
       setIsSubmitting(false);
     }

@@ -58,10 +58,15 @@ interface ReferralRequestCardProps {
   onSuccessful?: (id: string) => void;
   onRunAts?: (id: string) => void;
   atsProcessing?: boolean;
+  atsInlineError?: {
+    type: "identity_mismatch";
+    title: string;
+    message: string;
+  };
   className?: string;
 }
 
-export function ReferralRequestCard({ request, perspective, onAccept, onReject, onSuccessful, onRunAts, atsProcessing = false, className }: ReferralRequestCardProps) {
+export function ReferralRequestCard({ request, perspective, onAccept, onReject, onSuccessful, onRunAts, atsProcessing = false, atsInlineError, className }: ReferralRequestCardProps) {
   const requestId = request.id || request._id || "";
   const otherUser =
     perspective === "sender"
@@ -158,6 +163,21 @@ export function ReferralRequestCard({ request, perspective, onAccept, onReject, 
               </Button>
             </div>
 
+            {atsInlineError && !hasAtsReport && (
+              <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3">
+                <div className="flex items-center gap-2 text-amber-800">
+                  <AlertTriangle className="h-4 w-4" />
+                  <p className="text-sm font-semibold">{atsInlineError.title}</p>
+                </div>
+                <div className="mt-2 space-y-2 text-xs leading-relaxed text-amber-900">
+                  <p>{atsInlineError.message}</p>
+                  <p>The uploaded resume does not appear to belong to the student who submitted this referral request.</p>
+                  <p>ATS analysis was not performed because identity verification failed.</p>
+                  <p>Please ask the student to upload their own resume before requesting a referral.</p>
+                </div>
+              </div>
+            )}
+
             {hasAtsReport && (
               <div className="mt-3 space-y-3">
                 <div>
@@ -234,3 +254,4 @@ export function ReferralRequestCard({ request, perspective, onAccept, onReject, 
     </Card>
   );
 }
+

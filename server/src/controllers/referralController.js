@@ -5,6 +5,10 @@ import Notification from "../models/Notification.js";
 import { updateUserReputation } from "../utils/reputationEngine.js";
 import { validationResult } from "express-validator";
 import { getAppSettings } from "../services/settingsService.js";
+import {
+  isIdentityMismatchError,
+  verifyResumeIdentityBeforeAts,
+} from "../services/resumeIdentityService.js";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -125,8 +129,9 @@ const applyAtsAnalysis = (request, analysis) => {
   };
 };
 
-const runAtsAnalysisForRequest = async (request, post) => {
+const runAtsAnalysisForRequest = async (request, post, requesterUser) => {
   const resumeText = await readResumeText(request.resumeUrl);
+  await verifyResumeIdentityBeforeAts(resumeText, requesterUser);
   return analyzeWithLlm(resumeText.slice(0, 24000), buildJobText(post).slice(0, 12000));
 };
 
@@ -350,12 +355,21 @@ export const analyzeAts = async (req, res) => {
       });
     }
 
+    const requesterUser = await User.findById(request.requesterId);
+    if (!requesterUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Referral requester not found",
+      });
+    }
+
     let analysis;
     try {
-      analysis = await runAtsAnalysisForRequest(request, post);
+      analysis = await runAtsAnalysisForRequest(request, post, requesterUser);
     } catch (analysisError) {
       return res.status(400).json({
         success: false,
+        ...(isIdentityMismatchError(analysisError) ? { error: "identity_mismatch" } : {}),
         message: analysisError.message || "Unable to analyze resume PDF",
       });
     }
@@ -554,11 +568,12 @@ export const createReferralRequest = async (req, res) => {
     let analysis = null;
     if (autoRejectLowATS) {
       try {
-        analysis = await runAtsAnalysisForRequest(referralRequest, post);
+        analysis = await runAtsAnalysisForRequest(referralRequest, post, req.user);
       } catch (analysisError) {
         console.error("[referrals:create] automatic ATS analysis failure:", analysisError);
         return res.status(400).json({
           success: false,
+          ...(isIdentityMismatchError(analysisError) ? { error: "identity_mismatch" } : {}),
           message: analysisError.message || "Failed to run ATS analysis for referral request",
         });
       }
@@ -731,3 +746,4 @@ export const updateRequestStatus = async (req, res) => {
     });
   }
 };
+
